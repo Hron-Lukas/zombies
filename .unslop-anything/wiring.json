@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "targets": [
+    "/home/lukas/Projekty/trt/index.html",
+    "/home/lukas/Projekty/trt/src/hud.js",
+    "/home/lukas/Projekty/trt/src/main.js"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "index.html",
+      "file": "index.html",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "game-canvas",
+      "line": 177,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hud",
+      "line": 179,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "vignette",
+      "line": 180,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "lowhp",
+      "line": 181,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "topbar",
+      "line": 182,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "kills",
+      "line": 183,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "killsVal",
+      "line": 183,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "wavePill",
+      "line": 184,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "waveVal",
+      "line": 184,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bossbar",
+      "line": 186,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bossName",
+      "line": 187,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bossTrack",
+      "line": 188,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bossFill",
+      "line": 188,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "banner",
+      "line": 190,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bannerText",
+      "line": 190,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "bannerSub",
+      "line": 190,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "crosshair",
+      "line": 191,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hitmarker",
+      "line": 192,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "dmgDir",
+      "line": 193,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hpBox",
+      "line": 194,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hpVal",
+      "line": 195,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hpBar",
+      "line": 196,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "hpFill",
+      "line": 196,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "ammoBox",
+      "line": 198,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "wpnName",
+      "line": 199,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "ammoRow",
+      "line": 200,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "ammoMag",
+      "line": 200,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "ammoSep",
+      "line": 200,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "ammoRes",
+      "line": 200,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "reloadHint",
+      "line": 201,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "menu",
+      "line": 205,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "btnStart",
+      "line": 216,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "pause",
+      "line": 221,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "setSens",
+      "line": 225,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "setShake",
+      "line": 226,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "setVol",
+      "line": 227,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "btnResume",
+      "line": 229,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "btnRestartPause",
+      "line": 230,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "gameover",
+      "line": 234,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "stWaves",
+      "line": 238,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "stKills",
+      "line": 239,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "stHeads",
+      "line": 240,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "stAcc",
+      "line": 241,
+      "file": "index.html"
+    },
+    {
+      "kind": "id",
+      "value": "btnRestart",
+      "line": 243,
+      "file": "index.html"
+    },
+    {
+      "kind": "file",
+      "value": "src/hud.js",
+      "file": "src/hud.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/main.js",
+      "file": "src/main.js",
+      "line": 1
+    }
+  ]
+}

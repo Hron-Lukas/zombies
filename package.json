@@ -1,0 +1,17 @@
+{
+  "name": "mrtve-mesto",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zombie FPS v opuštěném městě – three.js, hratelné v prohlížeči",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "python3 -m http.server 8123"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
