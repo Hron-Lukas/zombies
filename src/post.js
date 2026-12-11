@@ -1,9 +1,8 @@
 // Post-processing: filmový přepis scény do plátna.
-// Scéna se nejdřív vykreslí do HDR render targetu (half-float, 4x MSAA), pak
+// Scéna se nejdřív vykreslí do HDR render targetu (half-float), pak
 // jeden plný obdélník aplikuje ACES tonemapping, jemné barevné grading
-// (chladné stíny / teplé odlesky), vinětu, filmové zrno a nepatrnou
-// chromatickou aberaci u krajů. Jeden draw call navíc, žádná závislost na
-// EffectComposeru.
+// (chladné stíny / teplé odlesky), vinětu a filmové zrno. Jeden draw call navíc,
+// žádná závislost na EffectComposeru.
 import * as THREE from 'three';
 
 // ACES filmic – stejný fit, jaký používá three.js v ACESFilmicToneMapping.
@@ -49,12 +48,7 @@ void main() {
   vec2 uv = vUv;
   vec2 d = uv - 0.5;
 
-  // Velmi jemné chromatické rozostření – jen aby kraj obrazu nebyl „digitální“.
-  float ca = 0.0011 * dot(d, d);
-  vec3 col;
-  col.r = texture2D(tDiffuse, uv + d * ca).r;
-  col.g = texture2D(tDiffuse, uv).g;
-  col.b = texture2D(tDiffuse, uv - d * ca).b;
+  vec3 col = texture2D(tDiffuse, uv).rgb;
 
   col = acesFilmic(max(col, 0.0));
 
@@ -114,8 +108,7 @@ export class PostFX {
       format: THREE.RGBAFormat,
       depthBuffer: true,
       stencilBuffer: false,
-      // Na dotyku stačí 2× MSAA, na počítači zůstává 4×.
-      samples: opts.samples ?? 4,
+      samples: opts.samples ?? 2,
     });
     this.rt.texture.name = 'SceneHDR';
 
@@ -128,7 +121,7 @@ export class PostFX {
         // Expozice se bere z rendereru, takže nastavení zůstává na jednom místě.
         uExposure: { value: renderer.toneMappingExposure },
         uVignette: { value: 0.3 },
-        uGrain: { value: reduced ? 0.01 : 0.03 },
+        uGrain: { value: opts.grain ?? (reduced ? 0.01 : 0.03) },
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
