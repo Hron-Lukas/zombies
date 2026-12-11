@@ -165,9 +165,10 @@ dist/bundle.js    sestavený výstup (generovaný, needitovat ručně)
   oko) drží celou letku v **+3 draw callech**. Scéna se drží kolem **41–44 draw
   callů** a **~29 tis. trojúhelníků** i s bossem, bouří a plnou hordou (s letkou
   dronů +3; včetně fullscreen post-passu, který přidává jediný draw call).
-- Post-processing jede v half-float HDR targetu s 4× MSAA; tonemapping dělá až
-  fullscreen shader v `post.js`, materiály scény zůstávají v lineárním prostoru.
-  Díky tomu jdou odlesky a světla přes 1.0 a nesekají se do bílé.
+- Post-processing jede v half-float HDR targetu; tonemapping dělá až fullscreen
+  shader v `post.js`, materiály scény zůstávají v lineárním prostoru. Desktop používá
+  2× MSAA; dotyková zařízení vypínají MSAA i filmové zrno. Post-pass čte HDR obraz
+  jediným vzorkem na pixel a na dotyku se rozlišení omezuje na DPR 1 a stíny na 512 px.
 - U `InstancedMesh` je nastavená statická obalová koule pro raycast — třída si jinak
   boundingSphere cachuje při prvním použití, což při spawnu s nulovými maticemi rozbíjí
   zásahy. Neměň to na `computeBoundingSphere()` za běhu.
@@ -180,6 +181,8 @@ dist/bundle.js    sestavený výstup (generovaný, needitovat ručně)
 - Výkon: separace hordy jede přes prostorovou mřížku (sousedé v 3×3 buňkách místo
   O(n²) přes celou hordou) a matice částí těla se skládají přímo (T · R · S), bez
   pomocného `Object3D` a quaternionu. Za běhu se tak nealokují nová pole ani objekty.
+  Déšť má 700 kapek na dotykových zařízeních a 1 500 na desktopu, aby se snížilo
+  CPU/GPU nahrávání dynamické geometrie na telefonech.
   90 zombíků stojí ~1,2 ms CPU na `horde.update` (z toho ~0,06 ms zápis matic) a hra
   drží 60 FPS; HUD zapisuje styly jen při změně a post-pass neprovádí zbytečný clear.
   Radar kreslí 20× za sekundu do 2D canvasu (~0,1 ms) a granáty mají pool čtyř

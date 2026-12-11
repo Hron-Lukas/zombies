@@ -8,18 +8,19 @@ const AREA = 52;
 const TOP = 30;
 
 export class Weather {
-  constructor(scene, audio) {
+  constructor(scene, audio, count = COUNT) {
     this.scene = scene;
     this.audio = audio;
+    this.count = count;
 
-    this.x = new Float32Array(COUNT);
-    this.y = new Float32Array(COUNT);
-    this.z = new Float32Array(COUNT);
-    this.vy = new Float32Array(COUNT);
-    this.len = new Float32Array(COUNT);
-    this.arr = new Float32Array(COUNT * 6);
+    this.x = new Float32Array(count);
+    this.y = new Float32Array(count);
+    this.z = new Float32Array(count);
+    this.vy = new Float32Array(count);
+    this.len = new Float32Array(count);
+    this.arr = new Float32Array(count * 6);
 
-    for (let i = 0; i < COUNT; i++) this._respawn(i, 0, 0, true);
+    for (let i = 0; i < count; i++) this._respawn(i, 0, 0, true);
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.arr, 3));
@@ -66,7 +67,7 @@ export class Weather {
   update(dt, camera) {
     const cx = camera.position.x, cz = camera.position.z;
     const a = this.arr;
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < this.count; i++) {
       this.y[i] -= this.vy[i] * dt;
       this.x[i] += this.windX * dt;
       this.z[i] += this.windZ * dt;
