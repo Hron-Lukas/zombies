@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#05070a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0d13'/%3E%3Ccircle cx='8' cy='7' r='4.4' fill='%23c22b2b'/%3E%3Ccircle cx='6.4' cy='6.4' r='1.1' fill='%230a0d13'/%3E%3Ccircle cx='9.6' cy='6.4' r='1.1' fill='%230a0d13'/%3E%3Crect x='7.2' y='10.6' width='1.6' height='2.6' fill='%23c22b2b'/%3E%3C/svg%3E">
-<title>Mrtvé město — zombie FPS</title>
+<title>Dead City — zombie FPS</title>
 <style>
   :root {
     --blood: #c22b2b;
@@ -78,7 +78,7 @@
     transition: transform 0.12s linear;
   }
 
-  /* indikátor směru zásahu */
+  /* damage direction indicator */
   #dmgDir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
   #dmgDir .arc {
     position: absolute; left: -130px; top: -130px; width: 260px; height: 260px;
@@ -111,7 +111,7 @@
   #hitmarker.kill span { background: #ff3b2f; box-shadow: 0 0 7px rgba(255, 59, 47, 0.9); }
   @keyframes hmpop { 0% { opacity: 1; transform: scale(1.35); } 100% { opacity: 0; transform: scale(0.9); } }
 
-  /* plovoucí čísla poškození */
+  /* floating damage numbers */
   #dmgNumbers { position: absolute; inset: 0; overflow: hidden; }
   .dn {
     position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
@@ -122,7 +122,7 @@
   .dn.head { color: #ffb14a; font-size: 17px; }
   .dn.kill { color: #ff4a3c; font-size: 18px; }
 
-  /* orientační značky blízkých zombíků mimo výhled */
+  /* directional markers for nearby zombies out of view */
   #threat { position: absolute; inset: 0; }
   .threatMark {
     position: absolute; left: 22px; top: 50%; width: 16px; height: 30px;
@@ -226,7 +226,7 @@
   button.ghost:hover { border-color: rgba(232,228,216,0.5); background: rgba(255,255,255,0.05); }
   .hint { margin: 18px 0 0; font-size: 12px; color: rgba(232,228,216,0.62); letter-spacing: 1px; line-height: 1.6; }
 
-  /* ---------- výběr mapy ---------- */
+  /* ---------- map selection ---------- */
   .menuWide { max-width: 780px; width: min(94vw, 780px); }
   .mapLabel {
     margin: 0 0 9px; text-align: left; font-size: 10.5px; font-weight: 800;
@@ -285,7 +285,7 @@
   .stats span { font-size: 11px; letter-spacing: 2px; color: rgba(232,228,216,0.55); }
   .stats b { font-size: 26px; font-weight: 900; }
 
-  /* ---------- vylepšení mezi vlnami ---------- */
+  /* ---------- between-wave perks ---------- */
   #perk { z-index: 19; }
   #perkTitle { letter-spacing: clamp(3px, 1vw, 5px); }
   .perkCardWrap { max-width: 860px; width: min(94vw, 860px); }
@@ -316,7 +316,7 @@
   #bestLineEnd { margin: -8px 0 20px; }
   #bestLine.record, #bestLineEnd.record { color: var(--blood); font-weight: 800; letter-spacing: 2px; }
 
-  /* Malé displeje: HUD se musí vejít bez překrytí hratelné plochy. */
+  /* Small screens: the HUD must fit without covering the play area. */
   @media (max-width: 700px) {
     #topbar { top: 12px; }
     #kills { top: 12px; left: 12px; padding: 5px 10px; gap: 6px; font-size: 12px; }
@@ -355,7 +355,7 @@
     .perkCard { transition: none; }
     #dmgDir .arc.on { animation: none; opacity: 0.9; }
   }
-  /* Nižší okna: menu se musí vejít bez posouvání. */
+  /* Shorter windows: the menu must fit without scrolling. */
   @media (max-height: 860px) {
     .overlay { padding: 10px 16px; }
     .menuCard { padding: 14px clamp(20px, 5vw, 44px); }
@@ -370,7 +370,7 @@
     .menuCard button { padding: 11px 40px; }
     .menuCard .hint { margin-top: 8px; }
   }
-  /* ---------- dotykové ovládání (telefony a tablety) ---------- */
+  /* ---------- touch controls (phones and tablets) ---------- */
   body.touch {
     -webkit-user-select: none; user-select: none;
     -webkit-touch-callout: none; overscroll-behavior: none;
@@ -391,7 +391,7 @@
   #touch { position: absolute; inset: 0; display: none; }
   body.touch #touch { display: block; }
 
-  /* Joystick: velký klidový terč vlevo dole, kulička se vrací do středu. */
+  /* Joystick: large resting target bottom left; the knob returns to center. */
   #tStick {
     position: absolute; left: var(--tl); bottom: var(--tb);
     width: var(--stick); height: var(--stick); border-radius: 50%;
@@ -481,8 +481,8 @@
     left: calc(12px + env(safe-area-inset-left));
   }
 
-  /* HUD na dotyku: zdraví vlevo nahoře, munice vpravo vedle radaru.
-     Spodní rohy patří palcům, proto tam zůstávají jen ovládací prvky. */
+  /* HUD on touch: health top left, ammo top right next to the radar.
+     The bottom corners belong to thumbs, so only the controls stay there. */
   body.touch #kills {
     top: calc(12px + env(safe-area-inset-top));
     left: calc(68px + env(safe-area-inset-left));
@@ -519,8 +519,8 @@
     body.touch #ammoMag { font-size: 30px; }
   }
 
-  /* Na výšku se akční tlačítka poskládají do sloupce podél pravého okraje,
-     aby nezasahovala do joysticku. */
+  /* In portrait, the action buttons stack in a column along the right edge
+     so they do not overlap the joystick. */
   @media (orientation: portrait) {
     #tReload { right: var(--tr); bottom: calc(var(--tb) + var(--fire) + var(--tgap)); }
     #tGrenade { right: var(--tr); bottom: calc(var(--tb) + var(--fire) + var(--btn) + var(--tgap) + var(--tgap)); }
@@ -528,7 +528,7 @@
     #tSwitch { right: var(--tr); bottom: calc(var(--tb) + var(--fire) + var(--btn) + var(--btn) + var(--btn-sm) + var(--tgap) + var(--tgap) + var(--tgap) + var(--tgap)); }
   }
 
-  /* Legenda v menu – na dotyku nahradí tabulku kláves. */
+  /* Menu legend — replaces the key table on touch. */
   .touchLegend {
     display: none; grid-template-columns: 1fr 1fr; gap: 6px 14px;
     margin: 0 0 18px; text-align: left; font-size: 11.5px; line-height: 1.4;
@@ -544,12 +544,12 @@
 </style>
 </head>
 <body>
-<canvas id="game-canvas" aria-label="Herní plátno zombie střílečky Mrtvé město">Tvoje prohlížeč nepodporuje WebGL.</canvas>
+<canvas id="game-canvas" aria-label="Dead City zombie shooter game canvas">Your browser does not support WebGL.</canvas>
 <noscript>
   <div class="overlay">
     <div class="menuCard">
-      <h2>CHYBÍ JAVASCRIPT</h2>
-      <p class="tagline">Hra potřebuje zapnutý JavaScript.</p>
+      <h2>JAVASCRIPT REQUIRED</h2>
+      <p class="tagline">This game requires JavaScript to be enabled.</p>
     </div>
   </div>
 </noscript>
@@ -558,11 +558,11 @@
   <div id="vignette"></div>
   <div id="lowhp"></div>
   <div id="topbar">
-    <div id="kills"><span class="klabel">ZABITÍ</span><span id="killsVal">0</span></div>
-    <div id="wavePill">VLNA <span id="waveVal">–</span></div>
+    <div id="kills"><span class="klabel">KILLS</span><span id="killsVal">0</span></div>
+    <div id="wavePill">WAVE <span id="waveVal">–</span></div>
   </div>
   <div id="bossbar" class="hidden">
-    <div id="bossName">ŘEZNÍK</div>
+    <div id="bossName">BUTCHER</div>
     <div id="bossTrack"><div id="bossFill"></div></div>
   </div>
   <div id="banner" role="status" aria-live="polite"><div id="bannerText"></div><div id="bannerSub"></div></div>
@@ -573,152 +573,152 @@
   <div id="dmgNumbers"></div>
   <div id="radar" aria-hidden="true"><canvas id="radarCanvas" width="264" height="264"></canvas></div>
   <div id="hpBox">
-    <div class="label"><span>ŽIVOT</span><span id="hpVal">100</span></div>
+    <div class="label"><span>HEALTH</span><span id="hpVal">100</span></div>
     <div id="hpBar"><div id="hpFill"></div></div>
   </div>
   <div id="ammoBox">
-    <div id="flashRow"><span class="glabel">SVÍTILNA</span><b id="flashVal">ZAP</b><span id="flashKey">F</span></div>
-    <div id="grenadeRow"><span class="glabel">GRANÁTY</span><b id="grenadeVal">2</b><span id="grenadeKey">G</span></div>
-    <div id="wpnName">ÚTOČNÁ PUŠKA</div>
+    <div id="flashRow"><span class="glabel">FLASHLIGHT</span><b id="flashVal">ON</b><span id="flashKey">F</span></div>
+    <div id="grenadeRow"><span class="glabel">GRENADES</span><b id="grenadeVal">2</b><span id="grenadeKey">G</span></div>
+    <div id="wpnName">ASSAULT RIFLE</div>
     <div id="ammoRow"><span id="ammoMag">30</span><span id="ammoSep">/</span><span id="ammoRes">90</span></div>
-    <div id="reloadHint">R — NABÍT</div>
+    <div id="reloadHint">R — RELOAD</div>
   </div>
 
   <div id="touch">
-    <div id="tStick" role="button" aria-label="Pohybový joystick" tabindex="-1">
+    <div id="tStick" role="button" aria-label="Movement joystick" tabindex="-1">
       <div id="tStickKnob"></div>
     </div>
-    <button type="button" id="tPause" class="tbtn" aria-label="Pauza">
-      <span class="tg">II</span><span class="tl">PAUZA</span>
+    <button type="button" id="tPause" class="tbtn" aria-label="Pause">
+      <span class="tg">II</span><span class="tl">PAUSE</span>
     </button>
-    <button type="button" id="tJump" class="tbtn" aria-label="Skok">
-      <span class="tg">⇧</span><span class="tl">SKOK</span>
+    <button type="button" id="tJump" class="tbtn" aria-label="Jump">
+      <span class="tg">⇧</span><span class="tl">JUMP</span>
     </button>
-    <button type="button" id="tFire" class="tbtn" aria-label="Střelba">
-      <span class="tg">◉</span><span class="tl">PALBA</span>
+    <button type="button" id="tFire" class="tbtn" aria-label="Shoot">
+      <span class="tg">◉</span><span class="tl">FIRE</span>
     </button>
-    <button type="button" id="tAim" class="tbtn" aria-label="Zaměření">
-      <span class="tg">◎</span><span class="tl">MÍŘIT</span>
+    <button type="button" id="tAim" class="tbtn" aria-label="Aim">
+      <span class="tg">◎</span><span class="tl">AIM</span>
     </button>
-    <button type="button" id="tReload" class="tbtn" aria-label="Nabít">
-      <span class="tg">R</span><span class="tl">NABÍT</span>
+    <button type="button" id="tReload" class="tbtn" aria-label="Reload">
+      <span class="tg">R</span><span class="tl">RELOAD</span>
     </button>
-    <button type="button" id="tGrenade" class="tbtn" aria-label="Hod granátem">
-      <span class="tg">G</span><span class="tl">GRANÁT</span>
+    <button type="button" id="tGrenade" class="tbtn" aria-label="Throw grenade">
+      <span class="tg">G</span><span class="tl">GRENADE</span>
     </button>
-    <button type="button" id="tFlash" class="tbtn" aria-label="Svítilna">
-      <span class="tg">F</span><span class="tl">SVÍT.</span>
+    <button type="button" id="tFlash" class="tbtn" aria-label="Flashlight">
+      <span class="tg">F</span><span class="tl">LIGHT</span>
     </button>
-    <button type="button" id="tSwitch" class="tbtn" aria-label="Změna zbraně">
-      <span class="tg">⇄</span><span class="tl">ZBRAŇ</span>
+    <button type="button" id="tSwitch" class="tbtn" aria-label="Switch weapon">
+      <span class="tg">⇄</span><span class="tl">WEAPON</span>
     </button>
   </div>
 </div>
 
 <div id="menu" class="overlay">
   <div class="menuCard menuWide">
-    <h1>MRTVÉ <span>MĚSTO</span></h1>
-    <p class="tagline">Opuštěné město. Nekonečné hordy. Přežij, dokud to půjde.</p>
-    <p class="mapLabel">VYBER MAPU</p>
-    <div class="mapSelect" id="mapSelect" role="radiogroup" aria-label="Výběr mapy">
+    <h1>DEAD <span>CITY</span></h1>
+    <p class="tagline">An abandoned city. Endless hordes. Survive as long as you can.</p>
+    <p class="mapLabel">CHOOSE MAP</p>
+    <div class="mapSelect" id="mapSelect" role="radiogroup" aria-label="Map selection">
       <button type="button" class="mapCard on" data-map="centrum" role="radio" aria-checked="true">
-        <span class="mapName">MRTVÉ CENTRUM</span>
-        <span class="mapDesc">Výškové budovy a ostré stíny. Málo úkrytů.</span>
-        <span class="mapMeta">HUSTÁ ZÁSTAVBA</span>
+        <span class="mapName">DEAD CENTER</span>
+        <span class="mapDesc">Tall buildings and harsh shadows. Little cover.</span>
+        <span class="mapMeta">DENSE BLOCKS</span>
       </button>
       <button type="button" class="mapCard" data-map="predmesti" role="radio" aria-checked="false">
-        <span class="mapName">SPÁLENÉ PŘEDMĚSTÍ</span>
-        <span class="mapDesc">Nízké domy, široké ulice a hromady suti.</span>
-        <span class="mapMeta">ŠIROKÉ ULICE</span>
+        <span class="mapName">BURNT SUBURBS</span>
+        <span class="mapDesc">Low houses, wide streets and piles of rubble.</span>
+        <span class="mapMeta">WIDE STREETS</span>
       </button>
       <button type="button" class="mapCard" data-map="sever" role="radio" aria-checked="false">
-        <span class="mapName">PRŮMYSLOVÝ SEVER</span>
-        <span class="mapDesc">Těsné uličky, beton a barely navíc.</span>
-        <span class="mapMeta">TĚSNÉ ULIČKY</span>
+        <span class="mapName">INDUSTRIAL NORTH</span>
+        <span class="mapDesc">Tight alleys, concrete and extra barrels.</span>
+        <span class="mapMeta">TIGHT ALLEYS</span>
       </button>
     </div>
 
-    <p class="mapLabel">OBTÍŽNOST</p>
-    <div class="mapSelect diffSelect" id="diffSelect" role="radiogroup" aria-label="Výběr obtížnosti">
+    <p class="mapLabel">DIFFICULTY</p>
+    <div class="mapSelect diffSelect" id="diffSelect" role="radiogroup" aria-label="Difficulty selection">
       <button type="button" class="mapCard diffCard" data-diff="easy" role="radio" aria-checked="false">
-        <span class="mapName">PŘEŽÍT</span>
-        <span class="mapDesc">Méně, slabší a pomalejší horda. Víc léčby i dropů.</span>
-        <span class="mapMeta">MÉNĚ ZOMBÍKŮ</span>
+        <span class="mapName">SURVIVE</span>
+        <span class="mapDesc">Fewer, weaker and slower horde. More healing and drops.</span>
+        <span class="mapMeta">FEWER ZOMBIES</span>
       </button>
       <button type="button" class="mapCard diffCard on" data-diff="normal" role="radio" aria-checked="true">
-        <span class="mapName">NORMÁLNÍ</span>
-        <span class="mapDesc">Vyvážená horda. Tak, jak má hra běžet.</span>
-        <span class="mapMeta">VYVÁŽENÉ</span>
+        <span class="mapName">NORMAL</span>
+        <span class="mapDesc">A balanced horde. The way the game is meant to play.</span>
+        <span class="mapMeta">BALANCED</span>
       </button>
       <button type="button" class="mapCard diffCard" data-diff="hard" role="radio" aria-checked="false">
-        <span class="mapName">APOKALYPSA</span>
-        <span class="mapDesc">Hustší horda a sebevražedné drony. Míň dropů i léčby.</span>
-        <span class="mapMeta">HORDA + DRONY</span>
+        <span class="mapName">APOCALYPSE</span>
+        <span class="mapDesc">Denser horde and suicide drones. Fewer drops and less healing.</span>
+        <span class="mapMeta">HORDE + DRONES</span>
       </button>
     </div>
-    <p class="diffHint" id="diffHint">Vyvážená horda. Tak, jak má hra běžet.</p>
+    <p class="diffHint" id="diffHint">A balanced horde. The way the game is meant to play.</p>
 
     <div class="controls desktopOnly">
-      <kbd>WASD</kbd><span>Pohyb</span>            <kbd>Myš</kbd><span>Míření</span>
-      <kbd>Levé tlačítko</kbd><span>Střelba</span>  <kbd>Pravé tlačítko</kbd><span>Zaměření</span>
-      <kbd>R</kbd><span>Nabít</span>                <kbd>G</kbd><span>Granát</span>
-      <kbd>Shift</kbd><span>Sprint</span>           <kbd>Mezerník</kbd><span>Skok</span>
-      <kbd>1 – 3</kbd><span>Zbraně</span>           <kbd>Kolečko</kbd><span>Změna zbraně</span>
-      <kbd>Esc</kbd><span>Pauza</span>              <kbd>F / M</kbd><span>Svítilna / Zvuk</span>
+      <kbd>WASD</kbd><span>Move</span>             <kbd>Mouse</kbd><span>Aim</span>
+      <kbd>Left click</kbd><span>Shoot</span>      <kbd>Right click</kbd><span>Aim</span>
+      <kbd>R</kbd><span>Reload</span>              <kbd>G</kbd><span>Grenade</span>
+      <kbd>Shift</kbd><span>Sprint</span>             <kbd>Space</kbd><span>Jump</span>
+      <kbd>1 – 3</kbd><span>Weapons</span>           <kbd>Wheel</kbd><span>Switch weapon</span>
+      <kbd>Esc</kbd><span>Pause</span>              <kbd>F / M</kbd><span>Flashlight / Sound</span>
     </div>
     <div class="touchLegend touchOnly">
-      <span><b>LEVÝ PALEC</b> joystick — pohyb</span>
-      <span><b>PRAVÝ PALEC</b> tažení — míření</span>
-      <span><b>PALBA</b> střelba</span>
-      <span><b>MÍŘIT</b> zaměření</span>
-      <span><b>NABÍT / GRANÁT / SKOK</b></span>
-      <span><b>SVÍTILNA / ZBRAŇ</b></span>
+      <span><b>LEFT THUMB</b> joystick — movement</span>
+      <span><b>RIGHT THUMB</b> drag — aim</span>
+      <span><b>FIRE</b> shoot</span>
+      <span><b>AIM</b> aim down sights</span>
+      <span><b>RELOAD / GRENADE / JUMP</b></span>
+      <span><b>FLASHLIGHT / WEAPON</b></span>
     </div>
-    <button id="btnStart">SPUSTIT HRU</button>
-    <p class="hint" id="bestLine">ZATÍM ŽÁDNÝ ZÁZNAM</p>
-    <p class="hint desktopOnly">Ke hře potřebuješ počítač s myší a klávesnicí. Po spuštění se zamkne kurzor na hru.<br>Esc = pauza a nastavení.</p>
-    <p class="hint touchOnly">Hraj nejlépe na šířku. Levý palec = joystick, pravý = míření, tlačítka = akce.<br>Pauza je vlevo nahoře.</p>
+    <button id="btnStart">START GAME</button>
+    <p class="hint" id="bestLine">NO RECORD YET</p>
+    <p class="hint desktopOnly">You need a computer with a mouse and keyboard. The cursor locks to the game when you start.<br>Esc = pause and settings.</p>
+    <p class="hint touchOnly">Best played in landscape. Left thumb = joystick, right = aim, buttons = actions.<br>Pause is in the top left.</p>
   </div>
 </div>
 
 <div id="pause" class="overlay hidden">
   <div class="menuCard">
-    <h2>PAUZA</h2>
-    <p class="diffLine">OBTÍŽNOST <b id="pauseDiffName">NORMÁLNÍ</b></p>
+    <h2>PAUSED</h2>
+    <p class="diffLine">DIFFICULTY <b id="pauseDiffName">NORMAL</b></p>
     <div class="settings">
-      <label><span>Citlivost míření</span><input type="range" id="setSens" min="20" max="300" value="100"></label>
-      <label><span>Otřesy kamery</span><input type="range" id="setShake" min="0" max="100" value="80"></label>
-      <label><span>Zvuk</span><input type="range" id="setVol" min="0" max="100" value="80"></label>
+      <label><span>Aim sensitivity</span><input type="range" id="setSens" min="20" max="300" value="100"></label>
+      <label><span>Camera shake</span><input type="range" id="setShake" min="0" max="100" value="80"></label>
+      <label><span>Sound</span><input type="range" id="setVol" min="0" max="100" value="80"></label>
     </div>
-    <button id="btnResume">POKRAČOVAT</button>
-    <button id="btnRestartPause" class="ghost">HRÁT ZNOVU</button>
-    <button id="btnMenuPause" class="ghost">ZMĚNIT MAPU</button>
+    <button id="btnResume">RESUME</button>
+    <button id="btnRestartPause" class="ghost">PLAY AGAIN</button>
+    <button id="btnMenuPause" class="ghost">CHANGE MAP</button>
   </div>
 </div>
 
 <div id="gameover" class="overlay hidden">
   <div class="menuCard">
-    <h2 class="dead">ZEMŘEL JSI</h2>
+    <h2 class="dead">YOU DIED</h2>
     <div class="stats">
-      <div><span>PŘEŽITÉ VLNY</span><b id="stWaves">0</b></div>
-      <div><span>ZABITÍ</span><b id="stKills">0</b></div>
-      <div><span>STŘELY DO HLAVY</span><b id="stHeads">0</b></div>
-      <div><span>PŘESNOST</span><b id="stAcc">0 %</b></div>
+      <div><span>WAVES SURVIVED</span><b id="stWaves">0</b></div>
+      <div><span>KILLS</span><b id="stKills">0</b></div>
+      <div><span>HEADSHOTS</span><b id="stHeads">0</b></div>
+      <div><span>ACCURACY</span><b id="stAcc">0 %</b></div>
     </div>
-    <p class="diffLine">OBTÍŽNOST <b id="goDiffName">NORMÁLNÍ</b></p>
-    <p class="hint" id="bestLineEnd">ZATÍM ŽÁDNÝ ZÁZNAM</p>
-    <button id="btnRestart">HRÁT ZNOVU</button>
-    <button id="btnMenu" class="ghost">ZMĚNIT MAPU</button>
+    <p class="diffLine">DIFFICULTY <b id="goDiffName">NORMAL</b></p>
+    <p class="hint" id="bestLineEnd">NO RECORD YET</p>
+    <button id="btnRestart">PLAY AGAIN</button>
+    <button id="btnMenu" class="ghost">CHANGE MAP</button>
   </div>
 </div>
 
 <div id="perk" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="perkTitle">
   <div class="menuCard perkCardWrap">
-    <h2 id="perkTitle">VYBER SI VÝHODU</h2>
-    <p class="tagline" id="perkSub">Přežil jsi vlnu. Vyber si jednu výhodu do dalšího boje.</p>
+    <h2 id="perkTitle">CHOOSE A PERK</h2>
+    <p class="tagline" id="perkSub">You survived the wave. Pick one advantage for the rest of the run.</p>
     <div class="perkCards" id="perkCards"></div>
-    <p class="hint desktopOnly">Stiskni <kbd>1</kbd> – <kbd>3</kbd> nebo klikni na kartu.</p>
-    <p class="hint touchOnly">Klepni na kartu.</p>
+    <p class="hint desktopOnly">Press <kbd>1</kbd> – <kbd>3</kbd> or click a card.</p>
+    <p class="hint touchOnly">Tap a card.</p>
   </div>
 </div>
 

@@ -1,15 +1,15 @@
-// Malé pomocné funkce sdílené všemi moduly.
+// Small helper functions shared by all modules.
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
-// Exponenciální doskakování nezávislé na FPS.
+// FPS-independent exponential smoothing.
 export const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
 export const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 export const randInt = (a, b) => Math.floor(rand(a, b + 1));
 export const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 
-// Nejkratší cesta úhlu (pro plynulé otáčení zombie k hráči).
+// Shortest angular path (for smooth zombie turning toward the player).
 export function dampAngle(a, b, lambda, dt) {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -17,8 +17,8 @@ export function dampAngle(a, b, lambda, dt) {
   return a + d * (1 - Math.exp(-lambda * dt));
 }
 
-// Vyřeší kolizi kruhu (poloměr r) se sadou AABB boxů {minX,maxX,minZ,maxZ} v rovině XZ.
-// Modifikuje p.x / p.z.
+// Resolves a circle collision (radius r) with a set of AABB boxes {minX,maxX,minZ,maxZ} in the XZ plane.
+// Modifies p.x / p.z.
 export function collideCircleXZ(p, r, boxes) {
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
@@ -35,7 +35,7 @@ export function collideCircleXZ(p, r, boxes) {
       p.x += dx * push;
       p.z += dz * push;
     } else {
-      // Střed je uvnitř boxu – vytlač nejkratší osou.
+      // The center is inside the box – push out along the shortest axis.
       const l = p.x - b.minX, rr = b.maxX - p.x, t = p.z - b.minZ, bo = b.maxZ - p.z;
       const m = Math.min(l, rr, t, bo);
       if (m === l) p.x = b.minX - r;
@@ -46,7 +46,7 @@ export function collideCircleXZ(p, r, boxes) {
   }
 }
 
-// Bod je uvnitř nějakého collideru (s rezervou margin)?
+// Is the point inside any collider (with a margin)?
 export function pointBlocked(x, z, boxes, margin = 0) {
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
@@ -55,7 +55,7 @@ export function pointBlocked(x, z, boxes, margin = 0) {
   return false;
 }
 
-// Rovnoměrný výběr z disku (spread – jinak by střely shánely do středu).
+// Uniform pick from a disc (spread – otherwise shots would cluster in the center).
 export function sampleDisc(spread) {
   const a = Math.random() * Math.PI * 2;
   const r = Math.sqrt(Math.random()) * spread;

@@ -1,6 +1,6 @@
-// Efekty: částice (2 pary – normální/aditivní), trasery, nábojnice, krevní stopy,
-// trauma shake a hit-stop. Vše, co se opakuje, jede přes InstancedMesh.
-// Shake i hit-stop nikdy nemění simulaci – jen kameru a čas.
+// Effects: particles (2 pairs – normal/additive), tracers, shell casings, blood decals,
+// trauma shake and hit-stop. Everything that repeats runs through InstancedMesh.
+// Shake and hit-stop never change the simulation – only the camera and time.
 import * as THREE from 'three';
 import { rand, clamp, pick } from './utils.js';
 
@@ -92,7 +92,7 @@ export class Effects {
     this._axisY = new THREE.Vector3(0, 1, 0);
     this._zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
-    // ---------- trasery: jeden InstancedMesh místo 20 samostatných meshů ----------
+    // ---------- tracers: one InstancedMesh instead of 20 separate meshes ----------
     const tracerGeo = new THREE.BoxGeometry(0.02, 0.02, 1);
     const tracerMat = new THREE.MeshBasicMaterial({
       color: 0xffd9a0, transparent: true, opacity: 0.65,
@@ -111,7 +111,7 @@ export class Effects {
     this._tracerDirty = false;
     scene.add(this.tracerMesh);
 
-    // ---------- nábojnice: malé mosazné krabičky, které odskakují od země ----------
+    // ---------- shell casings: small brass boxes that bounce off the ground ----------
     this.shellMesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.022, 0.022, 0.055),
       new THREE.MeshStandardMaterial({ color: 0xc59a45, roughness: 0.38, metalness: 0.8 }),
@@ -131,7 +131,7 @@ export class Effects {
     this._sB = new THREE.Vector3();
     scene.add(this.shellMesh);
 
-    // ---------- krevní stopy na zemi ----------
+    // ---------- blood decals on the ground ----------
     this.decalMesh = new THREE.InstancedMesh(
       new THREE.CircleGeometry(0.5, 10),
       new THREE.MeshBasicMaterial({
@@ -149,7 +149,7 @@ export class Effects {
     this._decalDirty = false;
     scene.add(this.decalMesh);
 
-    // ústní záře (muzzle flash) – sprite
+    // muzzle flash – sprite
     const cv = document.createElement('canvas');
     cv.width = cv.height = 64;
     const cx = cv.getContext('2d');
@@ -164,7 +164,7 @@ export class Effects {
 
     // trauma shake
     this.trauma = 0;
-    this.shakeStrength = 0.8; // nastavitelné 0..1
+    this.shakeStrength = 0.8; // adjustable 0..1
     this._t = 0;
     this.shakeOffset = new THREE.Vector3();
     this.shakeRoll = 0;
@@ -174,7 +174,7 @@ export class Effects {
     this._hitStopUntil = 0;
     this._hitStopScale = 1;
 
-    // ---------- výbuch barelu: záblesk, rázová vlna, oheň ----------
+    // ---------- barrel explosion: flash, shockwave, fire ----------
     this.flashLight = new THREE.PointLight(0xff8a3c, 0, 30, 2);
     this.flashLight.visible = false;
     scene.add(this.flashLight);
@@ -195,7 +195,7 @@ export class Effects {
     }
     this._shockNext = 0;
 
-    // prepoužitelné vektory
+    // reusable vectors
     this._v1 = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
   }
@@ -221,8 +221,8 @@ export class Effects {
 
   // ---------- hit-stop ----------
   hitStop(duration = 0.05, scale = 0.12) {
-    // Když už hit-stop běží (dávka, řetěz explozí), nový se nenabaluje –
-    // jinak by automatická palba ve chumlu hordy hru skoro zastavila.
+    // When a hit-stop is already running (a burst, an explosion chain), a new one does not stack –
+    // otherwise automatic fire in a horde cluster would nearly stop the game.
     const now = performance.now() / 1000;
     if (now < this._hitStopUntil + 0.08) return this._hitStopId;
     this._hitStopId++;
@@ -231,13 +231,13 @@ export class Effects {
     return this._hitStopId;
   }
 
-  // Vrátí časový měřítko pro herní logiku (1 nebo zpomalení během hit-stopu).
+  // Returns the time scale for game logic (1 or slowed down during hit-stop).
   timeScaleNow(nowReal) {
     return nowReal < this._hitStopUntil ? this._hitStopScale : 1;
   }
 
-  // ---------- výbuch ----------
-  // Oheň, kouř, jiskry, záblesk a rázová vlna na zemi. Síla 0.6..1.4.
+  // ---------- explosion ----------
+  // Fire, smoke, sparks, flash and a shockwave on the ground. Strength 0.6..1.4.
   explosion(pos, strength = 1) {
     this.flashLight.position.set(pos.x, pos.y + 1.1, pos.z);
     this.flashLight.intensity = this._flashMax * strength;
@@ -252,7 +252,7 @@ export class Effects {
     s.mesh.visible = true;
     this.addTrauma(0.86 * strength);
 
-    // ohnivá koule – aditivní částice letí od středu a rychle hasnou
+    // fireball – additive particles fly from the center and fade quickly
     for (let i = 0; i < 34; i++) {
       const a = rand(Math.PI * 2), r = rand(0, 1);
       this.add.spawn(pos, this._v1.set(Math.cos(a) * r * 6.5, rand(1.5, 10), Math.sin(a) * r * 6.5), {
@@ -260,14 +260,14 @@ export class Effects {
         color: pick(['#ffd27a', '#ff9c3f', '#ff5a20', '#fff2c8']),
       });
     }
-    // kouř stoupá a drží se déle – čitelný sloupec nad místem výbuchu
+    // smoke rises and lingers longer – a readable column above the blast site
     for (let i = 0; i < 22; i++) {
       this.solid.spawn(pos, this._v1.set(rand(-2.4, 2.4), rand(1.0, 5.2), rand(-2.4, 2.4)), {
         life: rand(0.7, 1.7), size: rand(0.7, 1.7), gravity: -1.1, drag: 1.7,
         color: pick(['#2a2622', '#3a3430', '#1d1a18']),
       });
     }
-    // jiskry
+    // sparks
     for (let i = 0; i < 18; i++) {
       this.add.spawn(pos, this._v1.set(rand(-8, 8), rand(2, 11), rand(-8, 8)), {
         life: rand(0.18, 0.5), size: rand(0.04, 0.1), gravity: 14, drag: 0.6,
@@ -296,7 +296,7 @@ export class Effects {
     }
   }
 
-  // ---------- emisery ----------
+  // ---------- emitters ----------
   blood(point, n = 8, dir = null) {
     for (let i = 0; i < n; i++) {
       const v = this._v1.set(rand(-2.4, 2.4), rand(0.5, 3.4), rand(-2.4, 2.4));
@@ -308,7 +308,7 @@ export class Effects {
     }
   }
 
-  // Trvalá krevní louže pod mrtvolou – čte se jako "tady se něco stalo".
+  // A lasting blood pool under the corpse – it reads as "something happened here".
   bloodDecal(pos) {
     const i = this._decalI++ % DECAL_CAP;
     this.decalData[i] = {
@@ -358,7 +358,7 @@ export class Effects {
     }
   }
 
-  // --- traceři ---
+  // --- tracers ---
   tracer(from, to) {
     const i = this._tracerNext++ % TRACER_CAP;
     const d = this.tracerData[i];
@@ -371,7 +371,7 @@ export class Effects {
     this._tracerDirty = true;
   }
 
-  // --- nábojnice ---
+  // --- shell casings ---
   ejectShell(pos, quat) {
     if (!this._shellFree.length) return;
     const i = this._shellFree.pop();

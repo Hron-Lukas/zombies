@@ -1,18 +1,18 @@
-// Sebevražedné létající drony pro obtížnost Apokalypsa.
-// Malý kvadrokoptér letí nízko nad ulicí, vyhýbá se budovám, u hráče se na
-// chvíli zastaví a výstražně pípá, pak se strmhlav vrhne a vybuchne. Dá se
-// sestřelit, řetězí barely a výbuch zraňuje i hordy.
-// Vykreslení jsou tři InstancedMesh (trup, rotory, oko), takže celá letka
-// nestojí víc než 3 draw calls.
+// Suicide flying drones for the Apocalypse difficulty.
+// A small quadcopter flies low over the street, avoids buildings, hovers near the player
+// for a moment with a warning beep, then dives and explodes. It can be
+// shot down, chains barrels and its explosion also hurts the horde.
+// Rendering uses three InstancedMesh (hull, rotors, eye), so the whole flight
+// costs no more than 3 draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, dampAngle, rand, pick, collideCircleXZ, pointBlocked } from './utils.js';
 
 const MAX = 8;
-const CRUISE = 2.95;        // výška letu nad ulicí
-const SPAWN_ALT = 8.4;      // dron přilétá z výšky a klesá
-const ARM_RANGE = 7.4;      // vzdálenost, kde začne výstraha
-const ARM_TIME = 0.55;      // okno na sestřelení / uhýbání
+const CRUISE = 2.95;        // flight height above the street
+const SPAWN_ALT = 8.4;      // the drone arrives from altitude and descends
+const ARM_RANGE = 7.4;      // distance at which the warning starts
+const ARM_TIME = 0.55;      // window to shoot it down / dodge
 const DIVE_SPEED = 16.5;
 const BLAST_RADIUS = 4.6;
 
@@ -31,8 +31,8 @@ function buildHullGeo() {
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) add(0.13, 0.1, 0.13, sx * 0.42, 0.05, sz * 0.42);
   }
-  add(0.21, 0.11, 0.16, 0, -0.07, -0.25);      // senzor vpředu
-  add(0.06, 0.15, 0.06, 0, 0.13, 0.02);        // anténa
+  add(0.21, 0.11, 0.16, 0, -0.07, -0.25);      // front sensor
+  add(0.06, 0.15, 0.06, 0, 0.13, 0.02);        // antenna
   return mergeGeometries(parts, false);
 }
 
@@ -102,10 +102,10 @@ export class Drones {
       m.frustumCulled = false;
       m.castShadow = false;
       m.receiveShadow = false;
-      // Statická velká obalová koule – InstancedMesh raycast pak nepočítá
-      // bounding sphere z matic, které se každý snímek mění.
+      // A static large bounding sphere – InstancedMesh raycast then does not compute
+      // the bounding sphere from matrices that change every frame.
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 400);
-      // Bez aktivní letky tři meshe vůbec nekreslíme.
+      // With no active flight, we do not draw the three meshes at all.
       m.visible = false;
       scene.add(m);
     }
@@ -137,7 +137,7 @@ export class Drones {
     if (this.eye.instanceColor) this.eye.instanceColor.needsUpdate = true;
   }
 
-  // Volá main při každé vlně na obtížnosti Apokalypsa.
+  // Called by main on every wave at Apocalypse difficulty.
   spawn(waveNum = 1) {
     if (!this.free.length) return null;
     const spot = this._spawnPoint();
@@ -188,7 +188,7 @@ export class Drones {
     return null;
   }
 
-  // Zásah zbraní – vrací 'kill' / 'hit', stejně jako horde.damage.
+  // Weapon hit – returns 'kill' / 'hit', same as horde.damage.
   hit(index, amount, point, dir) {
     const d = this.pool[index];
     if (!d || !d.active) return null;
@@ -201,7 +201,7 @@ export class Drones {
     return 'hit';
   }
 
-  // Plošné poškození bez vlastního výbuchu – používají granáty a barely.
+  // Area damage without its own explosion – used by grenades and barrels.
   blast(pos, radius, zombieDmg, playerDmg = 0, source = null, chainBarrels = false) {
     const list = this.horde.zombies;
     for (let k = 0; k < list.length; k++) {
@@ -274,8 +274,8 @@ export class Drones {
     this.blast(d.pos, BLAST_RADIUS, d.blastDmg, d.dmg, d, true);
   }
 
-  // Auta a betonové bariéry jsou nízké – dron je v letové hladině přeletí.
-  // Kolizní buňky budov jsou vždy výrazně širší než 7,5 m.
+  // Cars and concrete barriers are low – the drone passes over them at flight level.
+  // Building collision cells are always significantly wider than 7.5 m.
   _lowProp(b) {
     return b.maxX - b.minX < 7.5 && b.maxZ - b.minZ < 7.5;
   }
@@ -339,9 +339,9 @@ export class Drones {
       this.rotor.setMatrixAt(d.idx, dummy.matrix);
       this.eye.setMatrixAt(d.idx, dummy.matrix);
 
-      // zásah zbraní = bílý záblesk trupu
+      // weapon hit = a white hull flash
       this.hull.setColorAt(d.idx, d.flash > 0 ? this._col.setHex(0xdff1ff) : d.base);
-      // výstražné oko: pomalé pulzování v letu, rychlé před útokem
+      // warning eye: slow pulsing in flight, fast before the attack
       let lit;
       if (d.state === 'dive') lit = true;
       else if (d.state === 'arm') lit = Math.sin(d.life * 44) > 0;

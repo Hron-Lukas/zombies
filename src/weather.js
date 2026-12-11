@@ -1,5 +1,5 @@
-// Počasí: déšť (LineSegments) a vzdálené blesky s osvětlením scény a hromem.
-// Kapky se recyklují kolem kamery, takže objem deště cestuje s hráčem.
+// Weather: rain (LineSegments) and distant lightning with scene lighting and thunder.
+// Drops are recycled around the camera, so the rain volume travels with the player.
 import * as THREE from 'three';
 import { rand } from './utils.js';
 
@@ -32,7 +32,7 @@ export class Weather {
     this.mesh.renderOrder = 2;
     scene.add(this.mesh);
 
-    // záblesk blesku
+    // lightning flash
     this.flashLight = new THREE.AmbientLight(0xc9d8ff, 0);
     scene.add(this.flashLight);
     this.baseBg = scene.background && scene.background.isColor
@@ -45,7 +45,7 @@ export class Weather {
     this._flash = 0;
     this._boltT = rand(6, 13);
     this.bolts = 0;
-    // Při omezení pohybu omez i intenzitu záblesků (fotosenzitivita).
+    // When motion is limited, also limit the flash intensity (photosensitivity).
     this.reduced = window.matchMedia
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
@@ -85,7 +85,7 @@ export class Weather {
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
 
-    // blesk + hrom
+    // lightning + thunder
     this._boltT -= dt;
     if (this._boltT <= 0) {
       this._boltT = rand(9, 24);

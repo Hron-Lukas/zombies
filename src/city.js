@@ -1,26 +1,26 @@
-// Procedurální opuštěné město: země (textura), budovy s okny, auta, bariéry, lampy.
-// Statická geometrie se spojuje do pár meshů => málo draw callů.
-// Mapa je datově popsaná (MAPS); buildCity umí svět za běhu přestavět
-// (city.rebuild), takže výběr mapy v menu nemění identitu city objektu
-// a všechny systémy (hráč, horda, zbraně) drží platné reference.
+// Procedural abandoned city: ground (texture), buildings with windows, cars, barriers, lamps.
+// Static geometry is merged into a few meshes => few draw calls.
+// The map is described as data (MAPS); buildCity can rebuild the world at runtime
+// (city.rebuild), so picking a map in the menu does not change the identity of the city object
+// and all systems (player, horde, weapons) keep valid references.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand, randInt, pick } from './utils.js';
 
-const WORLD = 240;      // velikost země
-const HALF = 100;       // hranice hratelné oblasti (středy ulic na ±100)
-const TEX_TILE = 12;    // jedno opakování textury oken = 12 m
+const WORLD = 240;      // ground size
+const HALF = 100;       // playable area boundary (street centers at ±100)
+const TEX_TILE = 12;    // one window texture repeat = 12 m
 
-// ---------- definice map ----------
-// Každá mapa mění jen parametry generátoru a atmosféru – herní systémy
-// (horda, zbraně, barely) jsou stejné, takže se nemusí učit nic nového.
+// ---------- map definitions ----------
+// Each map changes only the generator parameters and atmosphere – the gameplay systems
+// (horde, weapons, barrels) are the same, so nothing new has to be learned.
 
 export const MAPS = [
   {
     id: 'centrum',
-    name: 'MRTVÉ CENTRUM',
-    desc: 'Výškové budovy a ostré stíny. Málo úkrytů.',
-    meta: 'HUSTÁ ZÁSTAVBA',
+    name: 'DEAD CENTER',
+    desc: 'Tall buildings and harsh shadows. Little cover.',
+    meta: 'DENSE BLOCKS',
     swatch: '#8fa0bd',
     grid: 5,
     rubbleChance: 0.12,
@@ -48,9 +48,9 @@ export const MAPS = [
   },
   {
     id: 'predmesti',
-    name: 'SPÁLENÉ PŘEDMĚSTÍ',
-    desc: 'Nízké domy, široké ulice a hromady suti.',
-    meta: 'ŠIROKÉ ULICE',
+    name: 'BURNT SUBURBS',
+    desc: 'Low houses, wide streets and piles of rubble.',
+    meta: 'WIDE STREETS',
     swatch: '#c2804a',
     grid: 4,
     rubbleChance: 0.3,
@@ -78,9 +78,9 @@ export const MAPS = [
   },
   {
     id: 'sever',
-    name: 'PRŮMYSLOVÝ SEVER',
-    desc: 'Těsné uličky, beton a barely navíc.',
-    meta: 'TĚSNÉ ULIČKY',
+    name: 'INDUSTRIAL NORTH',
+    desc: 'Tight alleys, concrete and extra barrels.',
+    meta: 'TIGHT ALLEYS',
     swatch: '#5f8f83',
     grid: 6,
     rubbleChance: 0.07,
@@ -114,7 +114,7 @@ export function getMap(id) {
   return MAPS.find((m) => m.id === id) || MAPS[0];
 }
 
-// ---------- rozvržení mřížky ----------
+// ---------- grid layout ----------
 
 function makeLayout(def) {
   const grid = def.grid;
@@ -128,15 +128,15 @@ function makeLayout(def) {
   }
   const streets = [];
   for (let k = 0; k <= grid; k++) streets.push(-HALF + k * cell);
-  // Start na křižovatce kousek od středu – vždy čistý asfalt.
+  // Start at an intersection a little off center – always clean asphalt.
   const si = Math.max(1, Math.min(grid - 1, Math.round(grid * 0.6)));
   const spawn = { x: streets[si], z: streets[si], yaw: def.spawnYaw ?? Math.PI * 0.75 };
   return { grid, cell, block, centers, streets, spawn };
 }
 
-// ---------- textury ----------
+  // ---------- textures ----------
 
-// Fasáda: 4x4 oken na tile (12 m => okno každé 3 m). Vrací { map, emissive }.
+// Facade: 4x4 windows per tile (12 m => a window every 3 m). Returns { map, emissive }.
 function makeFacade(palette, litChance = 0.13) {
   const S = 512, cell = 128;
   const cv = document.createElement('canvas');
@@ -150,19 +150,19 @@ function makeFacade(palette, litChance = 0.13) {
 
   cx.fillStyle = palette;
   cx.fillRect(0, 0, S, S);
-  // šum zdi
+  // wall noise
   for (let i = 0; i < 1400; i++) {
     cx.fillStyle = 'rgba(0,0,0,' + rand(0.03, 0.14).toFixed(2) + ')';
     cx.fillRect(rand(S), rand(S), rand(1, 4), rand(1, 4));
   }
-  // vodorovné čáry podlaží
+  // horizontal floor lines
   cx.fillStyle = 'rgba(0,0,0,0.22)';
   for (let r = 0; r < 4; r++) cx.fillRect(0, r * cell + cell - 3, S, 3);
 
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       const x = c * cell + 28, y = r * cell + 22, w = cell - 56, h = cell - 50;
-      // rám
+      // frame
       cx.fillStyle = '#0b0c0e';
       cx.fillRect(x - 4, y - 4, w + 8, h + 8);
       const lit = Math.random() < litChance;
@@ -193,7 +193,7 @@ function makeFacade(palette, litChance = 0.13) {
         cx.fillRect(-w / 2 - 6, -h / 4 + 14, w + 12, 10);
         cx.restore();
       }
-      // římsa
+      // cornice
       cx.fillStyle = 'rgba(0,0,0,0.3)';
       cx.fillRect(x - 6, y + h + 4, w + 12, 4);
     }
@@ -208,7 +208,7 @@ function makeFacade(palette, litChance = 0.13) {
   return { map, em };
 }
 
-// Země: asfalt, chodníky, čáry, přechody, skvrny, praskliny.
+// Ground: asphalt, sidewalks, lines, crossings, stains, cracks.
 function makeGroundTexture(def, layout) {
   const S = 2048;
   const cv = document.createElement('canvas');
@@ -220,19 +220,19 @@ function makeGroundTexture(def, layout) {
 
   x.fillStyle = g.asphalt;
   x.fillRect(0, 0, S, S);
-  // asfaltový šum
+  // asphalt noise
   for (let i = 0; i < 26000; i++) {
     x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.05)';
     x.fillRect(rand(S), rand(S), rand(1, 3), rand(1, 3));
   }
-  // chodníky kolem bloků
+  // sidewalks around the blocks
   for (const [bx, bz] of layout.centers) {
     const px = w2p(bx - layout.block / 2), py = w2p(bz - layout.block / 2), s = m2p(layout.block);
     x.fillStyle = g.sidewalk;
     x.fillRect(px, py, s, s);
     x.fillStyle = 'rgba(0,0,0,0.18)';
     x.fillRect(px, py, s, 3); x.fillRect(px, py, 3, s);
-    // spáry
+    // joints
     x.strokeStyle = 'rgba(0,0,0,0.25)';
     x.lineWidth = 1;
     for (let k = 1; k < 6; k++) {
@@ -240,7 +240,7 @@ function makeGroundTexture(def, layout) {
       x.beginPath(); x.moveTo(px, py + (s / 6) * k); x.lineTo(px + s, py + (s / 6) * k); x.stroke();
     }
   }
-  // přerušované středové čáry ulic
+  // dashed street center lines
   for (const s of layout.streets) {
     const c = w2p(s);
     x.fillStyle = g.line;
@@ -249,7 +249,7 @@ function makeGroundTexture(def, layout) {
       x.fillRect(w2p(v), c - m2p(0.18), m2p(3.4), m2p(0.36));
     }
   }
-  // přechody na křižovatkách
+  // crossings at intersections
   for (const sx of layout.streets) for (const sz of layout.streets) {
     if (Math.random() < 0.45) continue;
     const cxp = w2p(sx), czp = w2p(sz);
@@ -261,7 +261,7 @@ function makeGroundTexture(def, layout) {
       x.fillRect(cxp + m2p(5.6), czp + m2p(k * 1.1), m2p(3.4), m2p(0.55));
     }
   }
-  // skvrny od oleje a praskliny
+  // oil stains and cracks
   for (let i = 0; i < 130; i++) {
     const px = rand(S), py = rand(S), r = rand(8, 46);
     x.fillStyle = 'rgba(0,0,0,' + rand(0.08, 0.2).toFixed(2) + ')';
@@ -275,7 +275,7 @@ function makeGroundTexture(def, layout) {
     for (let k = 0; k < 6; k++) { px += rand(-60, 60); py += rand(-60, 60); x.lineTo(px, py); }
     x.stroke();
   }
-  // tmavnutí krajů (k herní hraně)
+  // edge darkening (toward the play boundary)
   const vg = x.createRadialGradient(S / 2, S / 2, S * 0.32, S / 2, S / 2, S * 0.52);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,0.55)');
@@ -288,11 +288,11 @@ function makeGroundTexture(def, layout) {
   return tex;
 }
 
-// ---------- pomocníci pro skládání geometrie ----------
+// ---------- geometry assembly helpers ----------
 
 function scaleBoxUVs(geo, w, h, d, tile) {
   const uv = geo.attributes.uv;
-  // pořadí stěn: +x,-x,+y,-y,+z,-z, po 4 vrcholech
+  // wall order: +x,-x,+y,-y,+z,-z, 4 vertices each
   const scales = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) {
     const [su, sv] = scales[f];
@@ -315,7 +315,7 @@ function coloredBox(w, h, d, x, y, z, color, rotY = 0) {
   return g;
 }
 
-// ---------- stavba jedné mapy ----------
+// ---------- building one map ----------
 
 function buildWorld(scene, def) {
   const layout = makeLayout(def);
@@ -326,8 +326,8 @@ function buildWorld(scene, def) {
   const lampLights = [];
   const nearSpawn = (x, z, r) => Math.hypot(x - spawn.x, z - spawn.z) < r;
 
-  // země – mokrý asfalt: nižší drsnost + bump z textury, aby se odlesky
-  // měsíce a lamp lámaly o spáry a přechody.
+  // ground – wet asphalt: lower roughness + bump from the texture so the reflections
+  // of the moon and lamps break on joints and crossings.
   const groundTex = makeGroundTexture(def, layout);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(WORLD, WORLD),
@@ -345,7 +345,7 @@ function buildWorld(scene, def) {
   group.add(ground);
   hitMeshes.push(ground);
 
-  // budovy – fasádní materiály podle mapy, merge podle materiálu
+  // buildings – facade materials per map, merged by material
   const facades = def.facades.map((wall) => makeFacade(wall, def.facadeLit));
   const buckets = facades.map(() => []);
   const props = [];
@@ -353,7 +353,7 @@ function buildWorld(scene, def) {
   for (const [bx, bz] of centers) {
     const rubbleLot = Math.random() < def.rubbleChance;
     if (rubbleLot) {
-      // rumiště: hromady suti, žádná budova (do props, ne do texturovaných bucketů)
+      // rubble lot: piles of debris, no building (into props, not textured buckets)
       for (let k = 0; k < randInt(4, 7); k++) {
         const sz = rand(0.6, 2.0);
         props.push(coloredBox(sz, sz * rand(0.5, 0.9), sz * rand(0.7, 1.3),
@@ -417,7 +417,7 @@ function buildWorld(scene, def) {
     hitMeshes.push(mesh);
   }
 
-  // uliční rekvizity: auta, bariéry, lampy, suť – vše do jednoho vertex-barevného meshe
+  // street props: cars, barriers, lamps, debris – all into one vertex-colored mesh
   const carColors = ['#5a3a30', '#4a4a52', '#54503c', '#3c4a44', '#5a2f2f', '#3e4450', '#565060'];
 
   const addCar = (x, z, alongX) => {
@@ -430,12 +430,12 @@ function buildWorld(scene, def) {
       const c = Math.cos(rot), s = Math.sin(rot);
       props.push(coloredBox(0.62, 0.62, 0.3, x + wx * c - wz * s, 0.31, z + wx * s + wz * c, '#0c0d10', rot));
     }
-    // přibližný AABB kolize (mírná rotace ignorována, box zvětšen)
+    // approximate collision AABB (slight rotation ignored, box enlarged)
     const hx = alongX ? 2.6 : 1.5, hz = alongX ? 1.5 : 2.6;
     colliders.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
   };
 
-  // auta podél ulic
+  // cars along the streets
   for (let k = 0; k < def.cars; k++) {
     const s = pick(streets);
     const along = Math.random() < 0.5 ? 'h' : 'v';
@@ -447,7 +447,7 @@ function buildWorld(scene, def) {
     if (nearSpawn(x, z, 10)) continue;
     addCar(x, z, along === 'h');
   }
-  // vraky v rumištích
+  // wrecks in the rubble lots
   for (const [bx, bz] of centers) {
     if (Math.random() < 0.35) {
       const x = bx + rand(-0.23, 0.23) * block, z = bz + rand(-0.23, 0.23) * block;
@@ -455,7 +455,7 @@ function buildWorld(scene, def) {
     }
   }
 
-  // betonové bariéry na křižovatkách
+  // concrete barriers at intersections
   const barrierOff = Math.min(6, cell * 0.15);
   for (let k = 0; k < def.barriers; k++) {
     const sx = pick(streets), sz = pick(streets);
@@ -474,7 +474,7 @@ function buildWorld(scene, def) {
     }
   }
 
-  // lampy veřejného osvětlení
+  // street lamps
   const lampOff = Math.min(6.4, cell * 0.16);
   const lampSpots = [];
   for (const sx of streets) for (const sz of streets) {
@@ -488,7 +488,7 @@ function buildWorld(scene, def) {
     lampSpots.push([x - Math.sign(ox) * 1.3, z]);
   }
 
-  // drobná suť všude
+  // small debris everywhere
   for (let k = 0; k < def.debris; k++) {
     const s = rand(0.14, 0.55);
     const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5);
@@ -497,7 +497,7 @@ function buildWorld(scene, def) {
       pick(['#34352f', '#3e3a32', '#2c2d30', '#453f35'])));
   }
 
-  // hranice mapy – valy sutě
+  // map boundary – debris berms
   const B = HALF + 12;
   for (const [x, z, w, d] of [
     [0, B + 2, WORLD + 10, 4], [0, -B - 2, WORLD + 10, 4],
@@ -519,7 +519,7 @@ function buildWorld(scene, def) {
   group.add(propsMesh);
   hitMeshes.push(propsMesh);
 
-  // světla lamp (omezený počet, blikající)
+  // lamp lights (limited count, flickering)
   const chosen = lampSpots.sort(() => Math.random() - 0.5).slice(0, def.lamp.max);
   for (const [x, z] of chosen) {
     const L = new THREE.PointLight(def.lamp.color, def.lamp.intensity, def.lamp.distance, 2);
@@ -533,8 +533,8 @@ function buildWorld(scene, def) {
   return { group, colliders, hitMeshes, lampLights, layout };
 }
 
-// Uvolní geometrie, materiály i textury staré mapy – přepínání map nesmí
-// nechávat v paměti 2k texturu země a pět fasád za každý přepínač.
+// Frees the old map's geometries, materials and textures – switching maps must not
+// leave a 2k ground texture and five facades in memory per switch.
 function disposeObject(obj) {
   const textures = new Set();
   obj.traverse((o) => {
@@ -550,13 +550,13 @@ function disposeObject(obj) {
   for (const t of textures) t.dispose();
 }
 
-// ---------- veřejné API ----------
+// ---------- public API ----------
 
 export function buildCity(scene, renderer, def = getMap(DEFAULT_MAP)) {
   const city = {
     map: def,
     group: null,
-    // Pole se nikdy nenahrazují – ostatní systémy drží referenci.
+    // Arrays are never replaced – other systems hold a reference.
     colliders: [],
     hitMeshes: [],
     lampLights: [],

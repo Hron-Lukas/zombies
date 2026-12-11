@@ -1,12 +1,12 @@
-// Post-processing: filmový přepis scény do plátna.
-// Scéna se nejdřív vykreslí do HDR render targetu (half-float, 4x MSAA), pak
-// jeden plný obdélník aplikuje ACES tonemapping, jemné barevné grading
-// (chladné stíny / teplé odlesky), vinětu, filmové zrno a nepatrnou
-// chromatickou aberaci u krajů. Jeden draw call navíc, žádná závislost na
-// EffectComposeru.
+// Post-processing: a cinematic transfer of the scene to the canvas.
+// The scene is first rendered into an HDR render target (half-float, 4x MSAA), then
+// one full-screen quad applies ACES tonemapping, subtle color grading
+// (cool shadows / warm highlights), vignette, film grain and a faint
+// chromatic aberration at the edges. One extra draw call, no dependency on
+// EffectComposer.
 import * as THREE from 'three';
 
-// ACES filmic – stejný fit, jaký používá three.js v ACESFilmicToneMapping.
+// ACES filmic – the same fit three.js uses in ACESFilmicToneMapping.
 const FRAG = /* glsl */`
 precision highp float;
 varying vec2 vUv;
@@ -49,7 +49,7 @@ void main() {
   vec2 uv = vUv;
   vec2 d = uv - 0.5;
 
-  // Velmi jemné chromatické rozostření – jen aby kraj obrazu nebyl „digitální“.
+  // Very subtle chromatic blur – just so the image edge does not look "digital".
   float ca = 0.0011 * dot(d, d);
   vec3 col;
   col.r = texture2D(tDiffuse, uv + d * ca).r;
@@ -58,32 +58,32 @@ void main() {
 
   col = acesFilmic(max(col, 0.0));
 
-  // sRGB encode – render target je lineární. Grading se dělá až v displejovém
-  // prostoru; kontrast v lineárním prostoru by jinak rozdrtil stíny.
+  // sRGB encode – the render target is linear. Grading is done only in display
+  // space; contrast in linear space would otherwise crush the shadows.
   vec3 lo = col * 12.92;
   vec3 hi = 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055;
   col = mix(lo, hi, step(vec3(0.0031308), col));
 
-  // Split toning: stíny do studené modré, světla do teplé žluti. Drží noční
-  // charakter, ale nesmí obarvit oblohu do fialova.
+  // Split toning: shadows toward cool blue, highlights toward warm yellow. It keeps the night
+  // character but must not tint the sky purple.
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   vec3 shadowTint = vec3(0.92, 0.98, 1.08);
   vec3 highTint = vec3(1.05, 1.0, 0.93);
   col *= mix(shadowTint, highTint, smoothstep(0.05, 0.55, luma));
 
-  // Jemná gamma křivka místo lineárního kontrastu: zvedne stíny (jinak by je
-  // kontrast rozdrtil do černé) a mírně zploští světla.
+  // A gentle gamma curve instead of linear contrast: it lifts the shadows (otherwise
+  // contrast would crush them to black) and slightly flattens the highlights.
   col = pow(max(col, 0.0), vec3(0.84));
 
-  // Velmi mírná desaturace – míň „videoherních“ barev.
+  // Very slight desaturation – less "video game" color.
   float luma2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(luma2), col, 0.93);
 
-  // Viněta jen jako jemné orámování, rohy nesmí zmizet.
+  // Vignette only as subtle framing; the corners must not disappear.
   float vig = 1.0 - smoothstep(0.55, 1.35, length(d) * 1.5);
   col *= mix(1.0, vig, uVignette);
 
-  // Filmové zrno (statické pro reduced-motion, jinak jemně pulzuje).
+  // Film grain (static for reduced-motion, otherwise slightly pulsing).
   float n = hash(uv * uResolution + fract(uTime * 0.6) * 137.0) - 0.5;
   col += n * uGrain;
 
@@ -114,7 +114,7 @@ export class PostFX {
       format: THREE.RGBAFormat,
       depthBuffer: true,
       stencilBuffer: false,
-      // Na dotyku stačí 2× MSAA, na počítači zůstává 4×.
+      // On touch 2× MSAA is enough; on desktop it stays 4×.
       samples: opts.samples ?? 4,
     });
     this.rt.texture.name = 'SceneHDR';
@@ -125,7 +125,7 @@ export class PostFX {
         tDiffuse: { value: this.rt.texture },
         uResolution: { value: new THREE.Vector2(size.x, size.y) },
         uTime: { value: 0 },
-        // Expozice se bere z rendereru, takže nastavení zůstává na jednom místě.
+        // Exposure is taken from the renderer, so the setting stays in one place.
         uExposure: { value: renderer.toneMappingExposure },
         uVignette: { value: 0.3 },
         uGrain: { value: reduced ? 0.01 : 0.03 },
@@ -143,7 +143,7 @@ export class PostFX {
     this.postScene.add(this.quad);
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    // Tonemapping dělá až post shader; materiály scény vykreslují lineární HDR.
+    // Tonemapping is done only by the post shader; scene materials render linear HDR.
     this.exposure = renderer.toneMappingExposure;
     renderer.toneMapping = THREE.NoToneMapping;
   }
@@ -158,8 +158,8 @@ export class PostFX {
     const r = this.renderer;
     this.material.uniforms.uTime.value = now;
     r.setRenderTarget(this.rt);
-    // renderer.clear() není potřeba – autoClear (výchozí) vyčistí cíl sám;
-    // ruční clear by jen zdvojil zápis do celého HDR bufferu.
+    // renderer.clear() is not needed – autoClear (the default) clears the target itself;
+    // a manual clear would only double the write into the whole HDR buffer.
     r.render(this.scene, this.camera);
     r.setRenderTarget(null);
     r.render(this.postScene, this.postCamera);

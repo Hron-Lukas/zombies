@@ -1,4 +1,4 @@
-// Hráč: first-person pohyb, kolize s městem, skok, sprint, head-bob, regenerace.
+// Player: first-person movement, collision with the city, jump, sprint, head-bob, regeneration.
 import * as THREE from 'three';
 import { clamp, damp, collideCircleXZ } from './utils.js';
 
@@ -20,7 +20,7 @@ export class Player {
     this.pitch = 0;
     this.hp = 100;
     this.maxHp = 100;
-    // násobiče z vylepšení mezi vlnami
+    // multipliers from between-wave perks
     this.speedMul = 1;
     this.healMul = 1;
     this.damageMul = 1;
@@ -30,11 +30,11 @@ export class Player {
     this.lastDamageAt = -99;
     this.bobPhase = 0;
     this.bobAmp = 0;
-    this.sprintAmt = 0; // 0..1 pro rozšíření FOV při sprintu
+    this.sprintAmt = 0; // 0..1 for the FOV widening while sprinting
     this._stepSign = 1;
-    this.deathT = 0; // animace pádu po smrti
+    this.deathT = 0; // fall animation after death
 
-    // callbacky nastaví main
+    // callbacks are set by main
     this.onDamage = null;
     this.onDeath = null;
     this.onHeal = null;
@@ -43,8 +43,8 @@ export class Player {
   }
 
   reset(spawn) {
-    // Startovní bod dodává mapa (vždy čistá křižovatka), ať se hráč
-    // po přepnutí mapy neobjeví uvnitř budovy.
+    // The start point is supplied by the map (always a clean intersection) so the player
+    // does not appear inside a building after a map switch.
     const s = spawn || { x: 20, z: 20, yaw: Math.PI * 0.75 };
     this.pos.set(s.x, 0, s.z);
     this.vel.set(0, 0, 0);
@@ -68,8 +68,8 @@ export class Player {
   }
 
   // input: { fwd, back, left, right, sprint, jumpQueued, axisX?, axisY? }
-  // axisX/axisY jsou analogový joystick (-1..1); když přijdou, mají přednost
-  // před klávesami a rychlost jde plynule od nuly.
+  // axisX/axisY are the analog joystick (-1..1); when they arrive, they take priority
+  // over the keys and speed ramps smoothly from zero.
   update(dt, input) {
     this.time += dt;
     if (this.dead) {
@@ -77,7 +77,7 @@ export class Player {
       return;
     }
 
-    // směr pohybu vzhledem k yaw
+    // movement direction relative to yaw
     const analog = typeof input.axisX === 'number' && typeof input.axisY === 'number';
     let mx, mz, mag = 1;
     if (analog) {
@@ -95,7 +95,7 @@ export class Player {
     if (len > 0) {
       if (!analog) { mx /= len; mz /= len; }
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-      // dopředu = (-sin, -cos) v mřížce three.js (kamera kouká do -z při yaw 0)
+      // forward = (-sin, -cos) in three.js coordinates (the camera looks down -z at yaw 0)
       const fx = -sin, fz = -cos;
       const rx = cos, rz = -sin;
       const speed = (input.sprint && mz > 0.2 ? SPRINT : WALK) * this.speedMul * mag;
@@ -105,14 +105,14 @@ export class Player {
     this.vel.x = damp(this.vel.x, targetX, 14, dt);
     this.vel.z = damp(this.vel.z, targetZ, 14, dt);
 
-    // Rozšíření zorného pole při sprintu – jemný pocit zrychlení.
+    // FOV widening while sprinting – a subtle sense of speed.
     const sprinting = input.sprint && mz > 0.2 && len > 0 && this.grounded && !this.dead;
     this.sprintAmt = damp(this.sprintAmt, sprinting ? 1 : 0, 6, dt);
 
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
 
-    // skok / gravitace
+    // jump / gravity
     if (input.jumpQueued && this.grounded) {
       this.vy = JUMP_V;
       this.grounded = false;
@@ -121,12 +121,12 @@ export class Player {
     this.pos.y += this.vy * dt;
     if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; this.grounded = true; }
 
-    // hranice mapy a kolize
+    // map boundary and collisions
     this.pos.x = clamp(this.pos.x, -108, 108);
     this.pos.z = clamp(this.pos.z, -108, 108);
     collideCircleXZ(this.pos, 0.5, this.city.colliders);
 
-    // head-bob + kroky
+  // head-bob + footsteps
     const hSpeed = Math.hypot(this.vel.x, this.vel.z);
     const targetAmp = this.grounded ? Math.min(hSpeed / SPRINT, 1) : 0;
     this.bobAmp = damp(this.bobAmp, targetAmp, 8, dt);
@@ -137,14 +137,14 @@ export class Player {
     }
     this._stepSign = s >= 0 ? 1 : -1;
 
-    // pomalá regenerace po 6 s bez zásahu
+    // slow regeneration after 6 s without taking damage
     if (this.time - this.lastDamageAt > 6 && this.hp < this.maxHp) {
       this.hp = Math.min(this.maxHp, this.hp + 6 * dt);
       if (this.onHeal) this.onHeal(this.hp, this.maxHp);
     }
   }
 
-  // Pozice očí včetně bobu (a pádu po smrti).
+  // Eye position including bob (and the fall after death).
   getEyePos(out) {
     out = out || new THREE.Vector3();
     const bob = Math.sin(this.bobPhase * 2) * 0.042 * this.bobAmp;

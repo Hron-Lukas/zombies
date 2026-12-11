@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { clamp } from './utils.js';
 
-// Procedurální zvuk přes WebAudio – žádné soubory, vše syntetizované.
-// Mix: master -> kompresor -> výstup. SFX / ambient / hudba mají vlastní sběrnice,
-// aby šly tlumit (ducking) a aby adaptivní drone nerušil střelbu.
-// Reverb je jeden sdílený send z procedurálního impulzu (městská ozvěna).
+// Procedural audio via WebAudio – no files, everything synthesized.
+// Mix: master -> compressor -> output. SFX / ambient / music have their own buses
+// so they can be ducked and the adaptive drone does not disturb the gunfire.
+// Reverb is one shared send from a procedural impulse (city echo).
 export class AudioSys {
   constructor() {
     this.ctx = null;
@@ -20,7 +20,7 @@ export class AudioSys {
     this._ambientBase = 0.8;
   }
 
-  // Musí se volat až po gestu uživatele (klik na Start).
+  // Must be called only after a user gesture (click on Start).
   init() {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -36,7 +36,7 @@ export class AudioSys {
     this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(comp);
 
-    // ---- sběrnice ----
+    // ---- buses ----
     this.sfx = this.ctx.createGain();
     this.sfx.gain.value = 1;
     this.sfx.connect(this.master);
@@ -50,7 +50,7 @@ export class AudioSys {
     this.droneBus.gain.value = 0;
     this.droneBus.connect(this.music);
 
-    // ---- městský reverb (send ze SFX) ----
+    // ---- city reverb (send from SFX) ----
     const conv = this.ctx.createConvolver();
     conv.buffer = this._impulse(1.4, 2.4);
     const revLP = this.ctx.createBiquadFilter();
@@ -73,7 +73,7 @@ export class AudioSys {
     this._drone();
   }
 
-  // Impulz pro convolver: rozpadavý šum s mírným ztlumením výšek.
+  // Impulse for the convolver: decaying noise with slight high-frequency damping.
   _impulse(seconds, decay) {
     const rate = this.ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * seconds));
@@ -100,7 +100,7 @@ export class AudioSys {
     return this.muted;
   }
 
-  // Dočasné ztlumení ambientu a hudby (boss řev, vlna, smrt), SFX zůstává čitelné.
+  // Temporary ducking of ambient and music (boss roar, wave, death); SFX stays clear.
   duck(amount = 0.4, dur = 1.2) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
@@ -113,7 +113,7 @@ export class AudioSys {
     this.music.gain.setTargetAtTime(1, now + dur, 0.35);
   }
 
-  // Adaptivní hrozba: 0..1 podle blízkých zombíků, boss přidá basovou vrstvu.
+  // Adaptive threat: 0..1 based on nearby zombies; the boss adds a bass layer.
   setThreat(level, boss = false) {
     if (!this.ctx) return;
     const v = clamp(level, 0, 1);
@@ -192,7 +192,7 @@ export class AudioSys {
     o.stop(t + dur + 0.05);
   }
 
-  // ---- konkrétní zvuky ----
+  // ---- specific sounds ----
   shot(kind) {
     if (!this.ctx) return;
     if (kind === 'pistol') {
@@ -203,7 +203,7 @@ export class AudioSys {
       this._tone({ type: 'square', f0: 240, f1: 70, dur: 0.08, peak: 0.22 });
       this._burst({ dur: 0.05, peak: 0.25, f0: 8000, f1: 2000, when: 0.03 });
     } else {
-      // brokovnice – hluboký buch
+      // shotgun – a deep thump
       this._burst({ dur: 0.28, peak: 0.75, f0: 2400, f1: 120 });
       this._tone({ type: 'sine', f0: 95, f1: 38, dur: 0.3, peak: 0.5 });
       this._burst({ dur: 0.06, peak: 0.3, f0: 7000, f1: 2500 });
@@ -214,7 +214,7 @@ export class AudioSys {
     this._burst({ dur: 0.03, peak: 0.11, filter: 'highpass', f0: 2000, f1: 3000 });
   }
 
-  // Vržení granátu – krátké šustění kovu a vzduchu.
+  // Grenade throw – a short rustle of metal and air.
   grenadeThrow() {
     if (!this.ctx) return;
     this._burst({ dur: 0.1, peak: 0.06, filter: 'bandpass', q: 1.1, f0: 1400, f1: 500 });
@@ -323,7 +323,7 @@ export class AudioSys {
     this._burst({ dur: 2.0, peak: 0.05, f0: 300, f1: 120 });
   }
 
-  // Krátký stinger po vyčištění vlny – úleva, ne fanfára.
+  // A short stinger after clearing a wave – relief, not a fanfare.
   waveClear() {
     this.duck(0.5, 1.8);
     [110, 138.6, 164.8, 220].forEach((f, i) => {
@@ -342,7 +342,7 @@ export class AudioSys {
     this._burst({ dur: 0.5, peak: 0.13 * vol, f0: 350, f1: 70, pan, lp: cutoff });
   }
 
-  // Hrom: distance 0 = blízko, 1 = daleko. Delší prodleva a tišší rána.
+  // Thunder: distance 0 = near, 1 = far. A longer delay and a quieter boom.
   thunder(distance = 0.4) {
     if (!this.ctx) return;
     const when = 0.12 + distance * 1.5;
@@ -365,7 +365,7 @@ export class AudioSys {
     this._tone({ type: 'sine', f0: 40, f1: 22, dur: 2.0, peak: 0.17, when: 0.1 });
   }
 
-  // Výbuch barelu: krátký ostrý třesk, hluboká rána a doznívající rachot.
+  // Barrel explosion: a short sharp crack, a deep boom and a lingering rumble.
   explosion(pos, camera) {
     if (!this.ctx) return;
     const sp = spatialParams(pos, camera);
@@ -377,14 +377,14 @@ export class AudioSys {
     this._burst({ dur: 0.55, peak: 0.11 * v, f0: 420, f1: 55, pan: sp.pan, when: 0.08 });
   }
 
-  // Cvaknutí spínače svítilny – krátké, suché, bez ozvěny.
+  // Flashlight switch click – short, dry, no echo.
   flashClick(on) {
     if (!this.ctx) return;
     this._burst({ filter: 'highpass', dur: 0.035, peak: 0.11, f0: on ? 2800 : 1900, f1: on ? 1500 : 950, q: 3 });
     this._tone({ type: 'square', f0: on ? 880 : 560, f1: on ? 620 : 380, dur: 0.03, peak: 0.045 });
   }
 
-  // Přílet dronu: klesající motorický whirr, který jde slyšet zdaleka.
+  // Drone arrival: a descending motor whirr that can be heard from afar.
   droneSpawn(pos, camera) {
     if (!this.ctx) return;
     const sp = spatialParams(pos, camera);
@@ -393,7 +393,7 @@ export class AudioSys {
     this._burst({ dur: 0.5, peak: 0.09 * sp.vol, f0: 1600, f1: 520, q: 2, pan: sp.pan, lp: sp.cutoff });
   }
 
-  // Výstraha před útokem: pomalé pípání, před náletem rychlé a vyšší.
+  // Pre-attack warning: slow beeping, fast and higher-pitched before the dive.
   droneAlertAt(pos, camera, urgent = false) {
     if (!this.ctx) return;
     const sp = spatialParams(pos, camera);
@@ -404,7 +404,7 @@ export class AudioSys {
     }
   }
 
-  // Déšť v pozadí – jemný šum přes pásmovou propust.
+  // Rain in the background – soft noise through a band-pass filter.
   _rain() {
     const src = this._noiseSrc();
     const hp = this.ctx.createBiquadFilter();
@@ -420,7 +420,7 @@ export class AudioSys {
     src.start();
   }
 
-  // Vítr v pozadí – nekonečná smyčka šumu přes lowpass s pomalou modulací.
+  // Wind in the background – an endless noise loop through a lowpass with slow modulation.
   _wind() {
     const src = this._noiseSrc();
     const f = this.ctx.createBiquadFilter();
@@ -438,7 +438,7 @@ export class AudioSys {
     lfo.start();
   }
 
-  // Adaptivní hudební vrstva: sub bas, dvě detuned saw vrstvy a dechový šum.
+  // Adaptive music layer: sub bass, two detuned saw layers and breathy noise.
   _drone() {
     if (!this.ctx) return;
     const c = this.ctx;
@@ -496,7 +496,7 @@ export class AudioSys {
 
 const _dir3 = new THREE.Vector3();
 
-// Pomocník: pan, hlasitost a vzdálenostní filtr podle pozice zdroje vůči kameře.
+// Helper: pan, volume and distance filter based on the source position relative to the camera.
 export function spatialParams(pos, camera) {
   camera.getWorldDirection(_dir3);
   const fx = _dir3.x, fz = _dir3.z;
@@ -505,9 +505,9 @@ export function spatialParams(pos, camera) {
   const dz = pos.z - camera.position.z;
   const dist = Math.hypot(dx, dz);
   const vol = 1 / (1 + dist * 0.09);
-  // pravý vektor kamery v rovině XZ je (-fz, fx); pan = projekce směru ke zdroji
+  // the camera's right vector in the XZ plane is (-fz, fx); pan = projection of the direction to the source
   const pan = clamp((dx * -fz + dz * fx) / (fl * (dist || 1)), -1, 1);
-  // vzdálené zvuky ztrácí výšky (měkký, tlumený charakter)
+  // distant sounds lose their highs (soft, muffled character)
   const cutoff = clamp(12000 / (1 + dist * 0.16), 700, 12000);
   return { vol, pan, dist, cutoff };
 }

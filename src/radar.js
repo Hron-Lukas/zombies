@@ -1,5 +1,5 @@
-// Malý radar v HUD: orientace podle pohledu, blízké hordy, barely a pickupy.
-// Kreslí se 2D canvasem, takže nestojí žádný draw call navíc.
+// Small radar in the HUD: view-relative orientation, nearby hordes, barrels and pickups.
+// Drawn with a 2D canvas, so it costs no extra draw call.
 const RANGE = 40;
 
 const DOTS = {
@@ -70,8 +70,8 @@ export class Radar {
 
     const blip = (x, z, color, rad, alpha) => {
       const dx = x - P.x, dz = z - P.z;
-      const lx = dx * cos - dz * sin;   // doprava od pohledu
-      const lz = -dx * sin - dz * cos;  // dopředu od pohledu
+      const lx = dx * cos - dz * sin;   // right of the view
+      const lz = -dx * sin - dz * cos;  // forward from the view
       let px = cx + lx * scale;
       let py = cy - lz * scale;
       const ox = px - cx, oy = py - cy;
@@ -101,7 +101,7 @@ export class Radar {
         if (s) blip(s.x, s.z, DOTS[s.type] || '#e8e4d8', 2.8, 0.95);
       }
     }
-    // Drony letí nad ulicí – žlutý blip, před útokem pulzuje oranžově.
+    // Drones fly above the street – a yellow blip, pulsing orange before an attack.
     if (this.drones) {
       for (const d of this.drones.pool) {
         if (!d.active) continue;
@@ -117,7 +117,7 @@ export class Radar {
       blip(z.pos.x, z.pos.z, DOTS[z.type] || DOTS.zombie, radius, 1);
     }
 
-    // hráč – šipka dopředu (nahoru)
+    // player – an arrow forward (up)
     c.fillStyle = '#e8e4d8';
     c.beginPath();
     c.moveTo(cx, cy - 10);

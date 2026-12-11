@@ -1,52 +1,52 @@
-// Vylepšení mezi vlnami: po každé přežité vlně si hráč vybere jednu ze tří
-// trvalých výhod. Volba je záměrná – podporuje různé styly (tank, přesnost,
-// pohyb, munice) a dává vlnám rytmus: boj → oddech → volba → silnější hráč.
-// Stavy se resetují jen při nové hře.
+// Between-wave perks: after each survived wave the player picks one of three
+// permanent advantages. The choice is deliberate – it supports different styles (tank, precision,
+// movement, ammo) and gives waves a rhythm: combat → breather → choice → stronger player.
+// States reset only on a new game.
 
 export const PERKS = [
   {
-    id: 'vitality', name: 'OCELOVÉ JÁDRO', max: 4, weight: 1,
-    desc: '+25 maximálního zdraví. Okamžitě si doplníš 25.',
+    id: 'vitality', name: 'STEEL CORE', max: 4, weight: 1,
+    desc: '+25 maximum health. Instantly heal 25.',
   },
   {
-    id: 'armor', name: 'ŠTÍT Z POPELA', max: 3, weight: 1,
-    desc: 'Všechny zásahy ti uberou o 12 % méně zdraví.',
+    id: 'armor', name: 'ASHEN SHIELD', max: 3, weight: 1,
+    desc: 'All incoming damage is reduced by 12%.',
   },
   {
-    id: 'blood', name: 'KRVEPLAVEC', max: 2, weight: 0.9,
-    desc: 'Všechno léčení je o 40 % silnější. Teď +20 zdraví.',
+    id: 'blood', name: 'BLOODLETTER', max: 2, weight: 0.9,
+    desc: 'All healing is 40% stronger. Instantly heal 20.',
   },
   {
-    id: 'reload', name: 'RYCHLÉ RUCE', max: 3, weight: 1,
-    desc: 'Přebíjení je o 18 % rychlejší.',
+    id: 'reload', name: 'QUICK HANDS', max: 3, weight: 1,
+    desc: 'Reloading is 18% faster.',
   },
   {
-    id: 'damage', name: 'SMRTÍCÍ ZÁSAH', max: 3, weight: 1,
-    desc: 'Každá kulka udělá o 18 % větší poškození.',
+    id: 'damage', name: 'LETHAL HIT', max: 3, weight: 1,
+    desc: 'Each bullet deals 18% more damage.',
   },
   {
-    id: 'headshot', name: 'LOVEC HLAV', max: 2, weight: 0.9,
-    desc: 'Střely do hlavy udělají o 45 % větší poškození.',
+    id: 'headshot', name: 'HEADHUNTER', max: 2, weight: 0.9,
+    desc: 'Headshots deal 45% more damage.',
   },
   {
-    id: 'speed', name: 'LEHKÁ NOHA', max: 3, weight: 0.9,
-    desc: 'Pohyb a sprint jsou o 8 % rychlejší.',
+    id: 'speed', name: 'LIGHT FOOT', max: 3, weight: 0.9,
+    desc: 'Movement and sprint are 8% faster.',
   },
   {
-    id: 'scavenger', name: 'ZÁSOBNÍK', max: 2, weight: 0.9,
-    desc: 'Munice z dropů a zásilek je o 50 % větší.',
+    id: 'scavenger', name: 'SCAVENGER', max: 2, weight: 0.9,
+    desc: 'Ammo from drops and supply crates is 50% larger.',
   },
   {
-    id: 'supply', name: 'POLNÍ ZÁSOBY', max: Infinity, weight: 0.35,
-    desc: 'Doplní munici do pušky i brokovnice. Opakovatelné.',
+    id: 'supply', name: 'FIELD SUPPLIES', max: Infinity, weight: 0.35,
+    desc: 'Refills rifle and shotgun ammo. Repeatable.',
   },
   {
-    id: 'bandage', name: 'OBVAZ', max: Infinity, weight: 0.3,
-    desc: 'Okamžitě doplní 30 zdraví. Opakovatelné.',
+    id: 'bandage', name: 'BANDAGE', max: Infinity, weight: 0.3,
+    desc: 'Instantly restore 30 health. Repeatable.',
   },
   {
-    id: 'vigor', name: 'POSILA', max: Infinity, weight: 0.3,
-    desc: '+5 maximálního zdraví. Opakovatelné.',
+    id: 'vigor', name: 'VIGOR', max: Infinity, weight: 0.3,
+    desc: '+5 maximum health. Repeatable.',
   },
 ];
 
@@ -66,7 +66,7 @@ export class Perks {
     return PERKS.filter((p) => this.stacks[p.id] < p.max);
   }
 
-  // Nabídne až n výhod; opakovatelné a nevyčerpané mají přednost.
+  // Offers up to n perks; repeatable and unexhausted ones take priority.
   offer(n = 3) {
     const pool = this.available().slice();
     const out = [];

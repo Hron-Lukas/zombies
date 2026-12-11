@@ -1,26 +1,26 @@
-// Zbraně: data-driven definice, hitscan střelba s plánovaným fire-rate hodinovým
-// vzorem (přežije nízké FPS), spread na disku, recoi jako odeznívající offset,
-// ADS se škálováním citlivosti, přebíjení, výměna zbraní, viewmodely z krabiček.
+// Weapons: data-driven definitions, hitscan shooting with a scheduled fire-rate clock
+// pattern (survives low FPS), spread on a disc, recoil as a decaying offset,
+// ADS with sensitivity scaling, reloading, weapon switching, viewmodels from boxes.
 import * as THREE from 'three';
 import { clamp, damp, lerp, rand, sampleDisc } from './utils.js';
 
 export const DEFS = [
   {
-    id: 'pistol', name: 'PISTOLE', auto: false,
+    id: 'pistol', name: 'PISTOL', auto: false,
     dmg: 34, head: 2.5, rate: 5.5, magSize: 12, reserveStart: Infinity,
     spreadBase: 0.8, bloom: 0.5, maxBloom: 2.6, kick: 0.012,
     reload: 1.15, adsFov: 60, pellets: 1, falloff: null,
     hip: [0.22, -0.21, -0.42], ads: [0, -0.148, -0.33],
   },
   {
-    id: 'rifle', name: 'ÚTOČNÁ PUŠKA', auto: true,
+    id: 'rifle', name: 'ASSAULT RIFLE', auto: true,
     dmg: 26, head: 2.4, rate: 9.5, magSize: 30, reserveStart: 120,
     spreadBase: 0.7, bloom: 0.42, maxBloom: 3.4, kick: 0.0085,
     reload: 1.7, adsFov: 55, pellets: 1, falloff: null,
     hip: [0.2, -0.185, -0.46], ads: [0, -0.13, -0.31],
   },
   {
-    id: 'shotgun', name: 'BROKOVNICE', auto: false,
+    id: 'shotgun', name: 'SHOTGUN', auto: false,
     dmg: 16, head: 1.7, rate: 1.35, magSize: 6, reserveStart: 30,
     spreadBase: 3.4, bloom: 1.0, maxBloom: 2.2, kick: 0.05,
     reload: 2.2, adsFov: 62, pellets: 8,
@@ -31,7 +31,7 @@ export const DEFS = [
 
 const D2R = Math.PI / 180;
 
-// ---------- viewmodely ----------
+// ---------- viewmodels ----------
 const matMetal = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.55, metalness: 0.55 });
 const matDark = new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.7, metalness: 0.3 });
 const matWood = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85, metalness: 0 });
@@ -43,8 +43,8 @@ function box(parent, w, h, d, x, y, z, mat) {
   return m;
 }
 
-// Podvěsná svítilna: krátké tělo na liště a malá čočka.
-// Vrací i mount, ke kterému se v konstruktoru připne skutečné světlo.
+// Under-barrel flashlight: a short body on a rail and a small lens.
+// Also returns the mount to which the real light is attached in the constructor.
 function addFlashlight(g, x, y, z) {
   const body = new THREE.Mesh(
     new THREE.CylinderGeometry(0.017, 0.021, 0.085, 10),
@@ -71,23 +71,23 @@ function buildViewModel(id) {
   let muzzleZ = -0.5;
   let flashX = 0, flashY = -0.065, flashZ = -0.18;
   if (id === 'pistol') {
-    box(g, 0.05, 0.09, 0.26, 0, 0.02, -0.1);            // tělo
-    box(g, 0.044, 0.05, 0.3, 0, 0.05, -0.12, matDark);   // závěr
-    box(g, 0.045, 0.13, 0.06, 0, -0.06, 0.0, matDark);   // rukojeť
+    box(g, 0.05, 0.09, 0.26, 0, 0.02, -0.1);            // body
+    box(g, 0.044, 0.05, 0.3, 0, 0.05, -0.12, matDark);   // slide
+    box(g, 0.045, 0.13, 0.06, 0, -0.06, 0.0, matDark);   // grip
     muzzleZ = -0.28;
     flashY = -0.055; flashZ = -0.17;
   } else if (id === 'rifle') {
-    box(g, 0.055, 0.085, 0.5, 0, 0, -0.18);              // tělo
-    box(g, 0.04, 0.04, 0.34, 0, 0.005, -0.55, matDark);  // hlaveň
-    box(g, 0.05, 0.16, 0.07, 0, -0.11, -0.06, matDark);  // zásobník
-    box(g, 0.05, 0.1, 0.18, 0, -0.03, 0.14, matDark);    // pažba
-    box(g, 0.02, 0.05, 0.02, 0, 0.07, -0.3, matDark);    // muška
+    box(g, 0.055, 0.085, 0.5, 0, 0, -0.18);              // body
+    box(g, 0.04, 0.04, 0.34, 0, 0.005, -0.55, matDark);  // barrel
+    box(g, 0.05, 0.16, 0.07, 0, -0.11, -0.06, matDark);  // magazine
+    box(g, 0.05, 0.1, 0.18, 0, -0.03, 0.14, matDark);    // stock
+    box(g, 0.02, 0.05, 0.02, 0, 0.07, -0.3, matDark);    // front sight
     muzzleZ = -0.74;
     flashY = -0.055; flashZ = -0.52;
   } else {
-    box(g, 0.065, 0.075, 0.62, 0, 0.01, -0.2);           // hlaveň
+    box(g, 0.065, 0.075, 0.62, 0, 0.01, -0.2);           // barrel
     box(g, 0.055, 0.055, 0.3, 0, -0.06, -0.32, matWood); // pumpa
-    box(g, 0.06, 0.11, 0.2, 0, -0.04, 0.16, matWood);    // pažba
+    box(g, 0.06, 0.11, 0.2, 0, -0.04, 0.16, matWood);    // stock
     box(g, 0.07, 0.07, 0.12, 0, 0.015, -0.02, matDark);
     muzzleZ = -0.53;
     flashY = -0.05; flashZ = -0.42;
@@ -114,7 +114,7 @@ export class Weapons {
     this.drones = drones || null;
 
     this.state = DEFS.map((d) => ({ mag: d.magSize, reserve: d.reserveStart }));
-    this.cur = 1; // start: útočná puška
+    this.cur = 1; // start: assault rifle
     this.bloom = 0;
     this.recoilP = 0;
     this.recoilY = 0;
@@ -130,7 +130,7 @@ export class Weapons {
     this.adsAmount = 0;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    // násobiče z vylepšení mezi vlnami
+    // multipliers from between-wave perks
     this.damageMul = 1;
     this.headMul = 1;
     this.reloadMul = 1;
@@ -139,7 +139,7 @@ export class Weapons {
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 140;
 
-    // viewmodely připojené na kameru
+    // viewmodels attached to the camera
     this.root = new THREE.Group();
     camera.add(this.root);
     this.vms = DEFS.map((d) => {
@@ -150,20 +150,20 @@ export class Weapons {
     });
     this.vms[this.cur].group.visible = true;
 
-    // Svítilna na zbrani: skutečný SpotLight jede z podvěsu aktivní zbraně,
-    // takže se s ní hýbe recoil i přebíjení. Stíny záměrně nepočítá – jedna
-    // stínová mapa navíc by stála víc než celý beam a město je otevřené.
+    // Weapon flashlight: the real SpotLight runs from the active weapon's under-barrel mount,
+    // so recoil and reloading move it too. It deliberately computes no shadows – one
+    // extra shadow map would cost more than the whole beam and the city is open.
     this.flashlightOn = true;
     try {
       const saved = localStorage.getItem('mm_flash');
       if (saved !== null) this.flashlightOn = saved !== '0';
-    } catch (err) { /* soukromý režim */ }
+    } catch (err) { /* private mode */ }
     this.flashlight = new THREE.SpotLight(0xfff1d2, 440, 48, 0.44, 0.6, 1.35);
     this.flashlight.castShadow = false;
     this._attachFlashlight();
     this.setFlashlight(this.flashlightOn);
 
-    // záblesk na ústí hlavně
+    // muzzle flash
     this.muzzleLight = new THREE.PointLight(0xffc46b, 0, 16, 2);
     scene.add(this.muzzleLight);
     this.flashSprite = effects.makeFlashSprite();
@@ -185,7 +185,7 @@ export class Weapons {
   get def() { return DEFS[this.cur]; }
   get st() { return this.state[this.cur]; }
 
-  // Připne světlo k aktuální zbrani a nasměruje ho mírně k zemi.
+  // Attaches the light to the current weapon and aims it slightly at the ground.
   _attachFlashlight() {
     const vm = this.vms[this.cur];
     vm.group.add(this.flashlight);
@@ -211,7 +211,7 @@ export class Weapons {
       }
     }
     if (this.hud.setFlash) this.hud.setFlash(this.flashlightOn);
-    try { localStorage.setItem('mm_flash', this.flashlightOn ? '1' : '0'); } catch (err) { /* soukromý režim */ }
+    try { localStorage.setItem('mm_flash', this.flashlightOn ? '1' : '0'); } catch (err) { /* private mode */ }
   }
 
   reset() {
@@ -232,7 +232,7 @@ export class Weapons {
     this.hud.setAmmo(s.mag, s.reserve, d.name);
   }
 
-  // zavolá main při pohybu myši – pro sway zbraně
+  // called by main on mouse movement – for weapon sway
   addSway(dx, dy) {
     this.swayX = clamp(this.swayX + dx * 0.0004, -0.05, 0.05);
     this.swayY = clamp(this.swayY + dy * 0.0004, -0.04, 0.04);
@@ -252,8 +252,8 @@ export class Weapons {
   }
 
   // input: { firing, ads, movement (0..1) }
-  // Cíle raycastu drží živé město. Po přestavbě mapy (nové meshe) je
-  // potřeba seznam obnovit, jinak by střely prolétaly zdí bez zásahu.
+  // The raycast targets hold the live city. After a map rebuild (new meshes) the
+  // list must be refreshed, otherwise bullets would pass through walls without a hit.
   refreshTargets() {
     this.targets = [...this.horde.hitMeshes, ...this.city.hitMeshes];
     if (this.drones) this.targets.push(this.drones.hull);
@@ -268,14 +268,14 @@ export class Weapons {
     const wantAds = input.ads && this.reloadT <= 0 && this.switchT <= 0;
     this.adsAmount = damp(this.adsAmount, wantAds ? 1 : 0, 11, dtReal);
 
-    // bloom a recoil odeznívají
+    // bloom and recoil decay
     this.bloom = Math.max(0, this.bloom - 7 * dt);
     this.recoilP = damp(this.recoilP, 0, 10, dtReal);
     this.recoilY = damp(this.recoilY, 0, 10, dtReal);
     this.swayX = damp(this.swayX, 0, 7, dtReal);
     this.swayY = damp(this.swayY, 0, 7, dtReal);
 
-    // přebíjení
+    // reloading
     if (this.reloadT > 0) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
@@ -290,12 +290,12 @@ export class Weapons {
     }
     this.wantReload = false;
 
-    // výměna zbraně
+    // weapon switch
     if (this.wantSwitch >= 0 && this.wantSwitch !== this.cur) {
       this.pendingSwitch = this.wantSwitch;
       this.switchT = 0.42;
       this.switchFrom = this.cur;
-      this.reloadT = 0; // přebíjení se přeruší
+      this.reloadT = 0; // the reload is interrupted
       this.audio.dryFire();
     }
     this.wantSwitch = -1;
@@ -312,7 +312,7 @@ export class Weapons {
       if (this.switchT < 0) this.switchT = 0;
     }
 
-    // ---- střelba (plánovaný hodinový vzor) ----
+    // ---- shooting (scheduled clock pattern) ----
     const canFire = this.reloadT <= 0 && this.switchT <= 0;
     const trigger = input.firing && canFire;
     const semiEdge = trigger && !this.wasFiring;
@@ -335,21 +335,21 @@ export class Weapons {
       if (nowReal - this.nextShotAt > 0.4) this.nextShotAt = nowReal;
     }
 
-    // ---- animace viewmodelu ----
+    // ---- viewmodel animation ----
     const vm = this.vms[this.cur].group;
     const hip = d.hip, ads = d.ads;
     const a = this.adsAmount;
     let px = lerp(hip[0], ads[0], a);
     let py = lerp(hip[1], ads[1], a);
     let pz = lerp(hip[2], ads[2], a);
-    // bob při chůzi
+    // walking bob
     const bob = this.player.bobAmp;
     px += Math.cos(this.player.bobPhase) * 0.011 * bob * (1 - a * 0.8);
     py += Math.sin(this.player.bobPhase * 2) * 0.009 * bob * (1 - a * 0.8);
-    // sway z pohybu myši
+    // sway from mouse movement
     px += this.swayX * (1 - a * 0.7);
     py += this.swayY * (1 - a * 0.7);
-    // přebíjení – sklon dolů
+    // reloading – tilt down
     if (this.reloadT > 0) {
       const pr = 1 - this.reloadT / Math.max(this.reloadTotal, 0.001);
       const dip = Math.sin(pr * Math.PI);
@@ -362,10 +362,10 @@ export class Weapons {
     } else {
       vm.rotation.x = damp(vm.rotation.x, 0, 12, dtReal);
     }
-    // mírný spread-style pohyb od recoilu
+    // slight spread-style motion from recoil
     vm.position.set(px, py + this.recoilP * 0.6, pz + this.recoilP * 0.35);
 
-    // záblesk hlavně
+    // muzzle flash
     if (this.flashT > 0) {
       this.flashT -= dtReal;
       this.muzzleLight.intensity = Math.max(0, this.flashT / 0.05) * 55;
@@ -379,7 +379,7 @@ export class Weapons {
     const d = this.def, s = this.st;
     if (s.mag >= d.magSize) return;
     if (s.reserve <= 0 && s.reserve !== Infinity) return;
-    // reloadMul < 1 = rychlejší přebíjení z vylepšení
+    // reloadMul < 1 = faster reload from a perk
     this.reloadT = d.reload * this.reloadMul;
     this.reloadTotal = this.reloadT;
     this.audio.reloadSeq(d.id);
@@ -396,20 +396,20 @@ export class Weapons {
     this.shotsFired++;
     this.updateHud();
 
-    // spread: základ + bloom, ADS zmenší, pohyb přidá
+    // spread: base + bloom, ADS reduces it, movement adds to it
     const spreadDeg = (d.spreadBase + this.bloom) * (1 - this.adsAmount * 0.65)
       + input.movement * 1.1 * (1 - this.adsAmount * 0.5);
     this.bloom = Math.min(d.maxBloom, this.bloom + d.bloom);
     const spread = spreadDeg * D2R;
 
-    // recoil – offset, ne zápis do look úhlu
+    // recoil – an offset, not a write into the look angle
     this.recoilP += d.kick * rand(0.85, 1.2);
     this.recoilY += (Math.random() - 0.5) * d.kick * 0.6;
 
     this.audio.shot(d.id);
     this.effects.addTrauma(d.id === 'shotgun' ? 0.22 : 0.1);
 
-    // záblesk
+    // flash
     const mzl = this.muzzleWorld(this._v3);
     this.muzzleLight.position.copy(mzl);
     this.muzzleLight.intensity = 55;
@@ -424,7 +424,7 @@ export class Weapons {
 
     const origin = this.camera.getWorldPosition(this._v1);
     const camQ = this.camera.quaternion;
-    // vyhozená nábojnice (instancovaná, odskakuje od země)
+    // ejected shell casing (instanced, bounces off the ground)
     this.effects.ejectShell(mzl, camQ);
     let anyHit = false;
     const hitsByZombie = new Map();
@@ -455,12 +455,12 @@ export class Weapons {
         const dist = hit.distance;
         const barrel = hit.object.userData && hit.object.userData.barrels;
         if (barrel) {
-          // Zásah barelu: jiskry, zvuk a výbuch. Zbytek pelety se spotřebuje.
+          // Barrel hit: sparks, sound and explosion. The rest of the pellet is consumed.
           this.effects.sparks(hit.point, 4);
           this.audio.impactDirt(clamp(1 - dist / 50, 0.2, 1), 0);
           barrel.hit(hit.instanceId, hit.point);
         } else if (hit.object.userData && hit.object.userData.drone && this.drones) {
-          // Dron je malý a mrštný cíl – zásah jiskří a ubírá mu trup.
+          // The drone is a small, nimble target – a hit sparks and chips its hull.
           const res = this.drones.hit(hit.instanceId, d.dmg * this.damageMul, hit.point, dir);
           if (res) {
             anyHit = true;
@@ -472,8 +472,8 @@ export class Weapons {
           let dmg = d.dmg * this.damageMul * (isHead ? d.head * this.headMul : 1);
           if (d.falloff) dmg *= d.falloff(dist);
           anyHit = true;
-          // Brokovnice nasype do jednoho zombíka víc pelet – do HUD pošleme
-          // jedno součtové číslo, ne osm překrývajících se.
+          // The shotgun pours several pellets into one zombie – we send
+          // one summed number to the HUD, not eight overlapping ones.
           const acc = hitsByZombie.get(zombie);
           if (acc) {
             acc.dmg += dmg;
@@ -490,7 +490,7 @@ export class Weapons {
             const a = hitsByZombie.get(zombie);
             if (a) a.kill = true;
             this.hud.hitmarker(isHead, true);
-            // krátké zadržení času – zásah má váhu, hlavně headshot
+            // brief time hold – a hit has weight, especially a headshot
             this.effects.hitStop(isHead ? 0.055 : 0.038, 0.3);
           } else {
             this.hud.hitmarker(isHead, false);
@@ -509,14 +509,14 @@ export class Weapons {
     }
     if (anyHit) this.shotsHit++;
 
-    // plovoucí čísla poškození – čitelná zpětná vazba, kolik kulka ubrala
+    // floating damage numbers – readable feedback of how much a bullet took off
     for (const acc of hitsByZombie.values()) {
       if (this.hud.hitNumber) {
         this.hud.hitNumber(acc.point, acc.dmg, { head: acc.head, kill: acc.kill });
       }
     }
 
-    // prázdný zásobník -> auto reload
+    // empty magazine -> auto reload
     if (s.mag === 0 && (s.reserve > 0 || s.reserve === Infinity)) this.startReload();
   }
 }

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zombie FPS v opuštěném městě – three.js, hratelné v prohlížeči",
+  "description": "Zombie FPS in an abandoned city – three.js, playable in the browser",
   "scripts": {
     "build": "node build.mjs",
     "serve": "python3 -m http.server 8123"

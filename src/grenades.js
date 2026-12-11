@@ -1,6 +1,6 @@
-// Granáty: vržený projektil s obloukem, odrazem od země i zdí a časovanou
-// explozí. Řeší situaci, kdy horda zatlačí hráče do kouta – čistí chumly,
-// řetězí barely a nutí hráče hlídat si odstup (vlastní granát zraňuje).
+// Grenades: a thrown projectile with an arc, bouncing off the ground and walls, and a timed
+// explosion. It solves the situation where the horde pushes the player into a corner – clearing clusters,
+// chaining barrels and forcing the player to keep their distance (their own grenade hurts).
 import * as THREE from 'three';
 import { rand, collideCircleXZ } from './utils.js';
 
@@ -117,14 +117,14 @@ export class Grenades {
       const px = s.pos.x, pz = s.pos.z;
       s.pos.addScaledVector(s.vel, dt);
 
-      // odraz od země
+      // bounce off the ground
       if (s.pos.y < 0.12) {
         s.pos.y = 0.12;
         if (s.vel.y < 0) s.vel.y = -s.vel.y * 0.42;
         s.vel.x *= 0.68;
         s.vel.z *= 0.68;
       }
-      // odraz od zdí, dokud letí nízko
+      // bounce off walls while flying low
       if (s.pos.y < 3.4) {
         collideCircleXZ(s.pos, 0.13, this.city.colliders);
         const nx = s.pos.x - px, nz = s.pos.z - pz;
@@ -144,7 +144,7 @@ export class Grenades {
       s.group.position.copy(s.pos);
       s.group.rotation.x += dt * 8;
       s.group.rotation.z += dt * 5;
-      // výstražné blikání, ke konci rychlejší
+      // warning blink, faster toward the end
       const left = 1 - s.fuse / FUSE;
       const blink = Math.sin(nowReal * (12 + left * 34)) > 0;
       s.body.material.emissive.setHex(blink ? 0xff2a18 : 0x000000);
@@ -160,13 +160,13 @@ export class Grenades {
     s.active = false;
     s.group.visible = false;
     s.body.material.emissive.setHex(0x000000);
-    // effects.explosion očekává Vector3 (clone v poolu částic)
+    // effects.explosion expects a Vector3 (clone in the particle pool)
     const p = this._expPos.set(s.pos.x, Math.max(0.5, s.pos.y), s.pos.z);
     this.effects.explosion(p, 1.05);
     this.effects.hitStop(0.06, 0.22);
     if (this.audio.explosion) this.audio.explosion(p, this.camera);
 
-    // poškození hordy se vzdálenostním poklesem a silnějším odhozem
+    // horde damage with distance falloff and stronger knockback
     const list = this.horde.zombies;
     for (let k = 0; k < list.length; k++) {
       const z = list[k];
@@ -187,7 +187,7 @@ export class Grenades {
       }
     }
 
-    // řetězová reakce s barely
+    // chain reaction with barrels
     if (this.barrels) {
       const bl = this.barrels.list;
       for (let k = 0; k < bl.length; k++) {
@@ -197,7 +197,7 @@ export class Grenades {
       }
     }
 
-    // vlastní granát zraňuje – risk, ne trest
+    // your own grenade hurts – a risk, not a punishment
     const pd = Math.hypot(this.player.pos.x - p.x, this.player.pos.z - p.z);
     const selfR = RADIUS * 0.62;
     if (pd < selfR && !this.player.dead) {

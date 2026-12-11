@@ -1,8 +1,8 @@
-// Výbušné barely: environmentální taktika. Rudý sud s výstražným pruhem jde
-// sestřelit a vybuchne – poškodí hordy v okolí, řetězí další barely a dá hráči
-// možnost čistit chumly dřív, než ho dostihnou. Všechny barely jedou v jednom
-// InstancedMesh (1 draw call) a po výbuchu se schovají, takže cena snímku
-// zůstává stejná jako u prázdné ulice.
+// Explosive barrels: environmental tactics. A red barrel with a warning stripe can be
+// shot and explodes – damaging nearby hordes, chaining other barrels and giving the player
+// a way to clear clusters before they reach them. All barrels run in one
+// InstancedMesh (1 draw call) and hide after exploding, so the frame cost
+// stays the same as on an empty street.
 import * as THREE from 'three';
 import { rand, pick, pointBlocked } from './utils.js';
 
@@ -23,12 +23,12 @@ function makeBarrelTexture() {
   x.fillStyle = grad;
   x.fillRect(0, 0, S, S);
 
-  // svislé rýhy a rez
+  // vertical grooves and rust
   for (let i = 0; i < 170; i++) {
     x.fillStyle = 'rgba(0,0,0,' + rand(0.04, 0.18).toFixed(2) + ')';
     x.fillRect(rand(S), rand(S), rand(1, 4), rand(5, 34));
   }
-  // tmavé obruče
+  // dark hoops
   x.fillStyle = '#1a1311';
   x.fillRect(0, 16, S, 17);
   x.fillRect(0, S - 35, S, 17);
@@ -36,7 +36,7 @@ function makeBarrelTexture() {
   x.fillRect(0, 21, S, 3);
   x.fillRect(0, S - 30, S, 3);
 
-  // výstražný pruh – jediná žlutá věc v šedém městě, takže barel přitáhne oko
+  // warning stripe – the only yellow thing in a gray city, so the barrel draws the eye
   x.save();
   x.translate(0, S * 0.5 - 19);
   x.fillStyle = '#e8b73a';
@@ -53,7 +53,7 @@ function makeBarrelTexture() {
   }
   x.restore();
 
-  // škrábance a rezavé mapy
+  // scratches and rust patches
   for (let i = 0; i < 70; i++) {
     x.strokeStyle = 'rgba(28, 16, 11, ' + rand(0.18, 0.5).toFixed(2) + ')';
     x.lineWidth = rand(1, 2.2);
@@ -97,8 +97,8 @@ export class Barrels {
     this._build();
   }
 
-  // Po přepnutí mapy se starý InstancedMesh zlikviduje a barely se rozmisťují
-  // znovu podle ulic a bloků nového města.
+  // After a map switch the old InstancedMesh is disposed and barrels are placed
+  // again along the streets and blocks of the new city.
   rebuild() {
     if (this.mesh) {
       this.scene.remove(this.mesh);
@@ -127,8 +127,8 @@ export class Barrels {
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.userData.barrels = this;
-    // Statická koule pro raycast – stejný důvod jako u hordy: instance se
-    // po výbuchu zmenší na nulu a cachovaný bounds by jinak mohl selhat.
+    // A static sphere for raycast – the same reason as with the horde: instances
+    // shrink to zero after exploding and the cached bounds could otherwise fail.
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), 200);
     this.scene.add(this.mesh);
 
@@ -184,7 +184,7 @@ export class Barrels {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  // Zásah střelou. Vrací true, pokud barel skutečně vybuchl.
+  // Bullet hit. Returns true if the barrel actually exploded.
   hit(i, point) {
     const b = this.list[i];
     if (!b || !b.alive) return false;
@@ -206,7 +206,7 @@ export class Barrels {
     this.effects.hitStop(0.05, 0.22);
     if (this.audio.explosion) this.audio.explosion(pos, this.camera);
 
-    // poškození hordy se vzdálenostním poklesem
+    // horde damage with distance falloff
     const list = this.horde.zombies;
     for (let k = 0; k < list.length; k++) {
       const z = list[k];
@@ -218,12 +218,12 @@ export class Barrels {
       const dmg = BARREL_DAMAGE * (0.35 + 0.65 * f);
       const inv = d > 0.001 ? 1 / d : 0;
       const res = this.horde.damage(z, dmg, false, z.pos.clone(), { x: dx * inv, y: 0.15, z: dz * inv });
-      // číslo letí od hrudi, ne od bot
+      // the number flies from the chest, not the boots
       this._v2.set(z.pos.x, 1.15 * z.scale, z.pos.z);
       if (this.hud.hitNumber) this.hud.hitNumber(this._v2, dmg, { kill: res === 'kill' });
     }
 
-    // hráč dostane jen okrajovou část – vlastní barel má být risk, ne trest
+    // the player takes only the fringe part – your own barrel should be a risk, not a punishment
     const pdx = this.player.pos.x - b.x, pdz = this.player.pos.z - b.z;
     const pd = Math.hypot(pdx, pdz);
     if (pd < BARREL_RADIUS * 0.92 && !this.player.dead) {
@@ -231,7 +231,7 @@ export class Barrels {
       this.player.damage(14 + 26 * f, pos);
     }
 
-    // řetězová reakce: sousední barely chytnou po krátké pojistce
+    // chain reaction: neighboring barrels catch after a short fuse
     for (let k = 0; k < this.list.length; k++) {
       if (k === i || !this.list[k].alive) continue;
       const o = this.list[k];
@@ -256,7 +256,7 @@ export class Barrels {
   }
 
   update(dt) {
-    // hořící pojistky řetězu
+    // burning chain fuses
     for (let k = this._fuse.length - 1; k >= 0; k--) {
       const f = this._fuse[k];
       f.t -= dt;
@@ -265,7 +265,7 @@ export class Barrels {
         this.explode(f.i);
       }
     }
-    // jemné dýchání emissive, aby barely nebyly mrtvé barely
+    // subtle emissive breathing so barrels are not dead barrels
     this._t += dt;
     this.material.emissiveIntensity = 0.28 + 0.055 * Math.sin(this._t * 2.3);
   }

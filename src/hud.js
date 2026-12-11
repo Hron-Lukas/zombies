@@ -1,7 +1,7 @@
-// HUD a obrazovky (menu / pauza / konec hry). Aktualizace jen na události,
-// nikdy se nepočítá stav hry každý snímek (kromě spreadu zaměřovače a viněty).
-// Plovoucí čísla poškození a orientační značky hrozeb jsou jediné 3D->2D
-// prvky; drží se v pevném poolu, takže za běhu nevznikají nové DOM uzly.
+// HUD and screens (menu / pause / game over). Updates only on events,
+// the game state is never computed every frame (except crosshair spread and vignette).
+// Floating damage numbers and directional threat markers are the only 3D->2D
+// elements; they live in a fixed pool, so no new DOM nodes are created at runtime.
 import * as THREE from 'three';
 import { getDiff } from './difficulty.js';
 
@@ -42,7 +42,7 @@ export class Hud {
     this._arcIdx = 0;
     this._arcs = Array.from(this.el.dmgDir.children);
 
-    // ---------- plovoucí čísla poškození ----------
+    // ---------- floating damage numbers ----------
     this._dnWrap = $('dmgNumbers');
     this._dnPool = [];
     this._dnActive = [];
@@ -57,7 +57,7 @@ export class Hud {
       }
     }
 
-    // ---------- orientační značky blízkých zombíků mimo výhled ----------
+    // ---------- directional markers for nearby zombies out of view ----------
     this._threatWrap = $('threat');
     this._threatEls = [];
     if (this._threatWrap) {
@@ -69,12 +69,12 @@ export class Hud {
       }
     }
 
-    // nastavení z localStorage
+    // settings from localStorage
     const reduceMotion = window.matchMedia
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.settings = {
       sens: parseFloat(localStorage.getItem('mm_sens') || '1'),
-      // Bez uložené volby respektuj systémové omezení pohybu.
+      // With no saved choice, respect the system's motion preference.
       shake: parseFloat(localStorage.getItem('mm_shake') || (reduceMotion ? '0' : '0.8')),
       vol: parseFloat(localStorage.getItem('mm_vol') || '0.8'),
     };
@@ -96,7 +96,7 @@ export class Hud {
   }
 
   _bind() {
-    // Výběr mapy: karty v menu fungují jako radiogroup, volba se pamatuje.
+    // Map selection: the menu cards behave as a radiogroup; the choice is remembered.
     this.el.mapCards = Array.from(document.querySelectorAll('#mapSelect .mapCard'));
     this.mapId = this.el.mapCards[0] ? this.el.mapCards[0].dataset.map : 'centrum';
     this.onMapChange = null;
@@ -106,7 +106,7 @@ export class Hud {
     const savedMap = localStorage.getItem('mm_map');
     if (savedMap) this.setMap(savedMap);
 
-    // Obtížnost: stejný princip, volba platí pro příští spuštění.
+    // Difficulty: the same principle; the choice applies to the next run.
     this.el.diffCards = Array.from(document.querySelectorAll('#diffSelect .diffCard'));
     this.onDiffChange = null;
     for (const card of this.el.diffCards) {
@@ -132,7 +132,7 @@ export class Hud {
     for (const id of ['setSens', 'setShake', 'setVol']) $(id).addEventListener('input', save);
   }
 
-  // ---------- zobrazení obrazovek ----------
+  // ---------- showing screens ----------
   showMenu() {
     this.el.menu.classList.remove('hidden');
     this.el.pause.classList.add('hidden');
@@ -152,7 +152,7 @@ export class Hud {
     this.el.pause.classList.remove('hidden');
   }
   hidePause() { this.el.pause.classList.add('hidden'); }
-  // ---------- obtížnost ----------
+  // ---------- difficulty ----------
   setDiff(id, notify = false) {
     const d = getDiff(id);
     const cards = this.el.diffCards;
@@ -165,15 +165,15 @@ export class Hud {
       c.setAttribute('aria-checked', on ? 'true' : 'false');
     }
     if (this.el.diffHint) this.el.diffHint.textContent = d.desc;
-    try { localStorage.setItem('mm_diff', d.id); } catch (err) { /* soukromý režim */ }
-    // Rekord se vede pro každou obtížnost zvlášť.
+    try { localStorage.setItem('mm_diff', d.id); } catch (err) { /* private mode */ }
+    // The record is kept separately for each difficulty.
     this._best = this._loadBest();
     this._renderBest(false);
     if (notify && this.onDiffChange) this.onDiffChange(d.id);
     return true;
   }
 
-  // ---------- výběr mapy ----------
+  // ---------- map selection ----------
   setMap(id, notify = false) {
     const card = this.el.mapCards ? this.el.mapCards.find((c) => c.dataset.map === id) : null;
     if (!card) return false;
@@ -183,7 +183,7 @@ export class Hud {
       c.classList.toggle('on', on);
       c.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    try { localStorage.setItem('mm_map', id); } catch (err) { /* soukromý režim */ }
+    try { localStorage.setItem('mm_map', id); } catch (err) { /* private mode */ }
     if (notify && this.onMapChange) this.onMapChange(id);
     return true;
   }
@@ -194,22 +194,22 @@ export class Hud {
     $('stHeads').textContent = String(stats.headshots);
     $('stAcc').textContent = Math.round(stats.accuracy * 100) + ' %';
     if (this.el.goDiffName) this.el.goDiffName.textContent = getDiff(this.diffId).name;
-    // Osobní rekord = meta-progrese mezi jednotlivými běhy.
+    // Personal best = meta-progression between individual runs.
     const b = this._best;
     const better = stats.waves > b.waves || (stats.waves === b.waves && stats.kills > b.kills);
     if (better) {
       this._best = { waves: stats.waves, kills: stats.kills };
-      try { localStorage.setItem('mm_best_' + this.diffId, JSON.stringify(this._best)); } catch (err) { /* soukromý režim */ }
+      try { localStorage.setItem('mm_best_' + this.diffId, JSON.stringify(this._best)); } catch (err) { /* private mode */ }
     }
     this._renderBest(better);
     this.el.gameover.classList.remove('hidden');
   }
 
-  // ---------- osobní rekord ----------
+  // ---------- personal best ----------
   _loadBest() {
     try {
       let raw = localStorage.getItem('mm_best_' + this.diffId);
-      // migrace staršího rekordu bez obtížnosti do normálu
+      // migrate an older difficulty-less record into normal
       if (!raw && this.diffId === 'normal') raw = localStorage.getItem('mm_best');
       if (!raw) return { waves: 0, kills: 0 };
       const v = JSON.parse(raw);
@@ -223,8 +223,8 @@ export class Hud {
     const b = this._best;
     const dn = getDiff(this.diffId).name;
     const text = b.waves > 0
-      ? 'NEJLEPŠÍ (' + dn + '): ' + b.waves + ' VLN · ' + b.kills + ' ZABITÍ'
-      : 'ZATÍM ŽÁDNÝ ZÁZNAM';
+      ? 'BEST (' + dn + '): ' + b.waves + ' WAVES · ' + b.kills + ' KILLS'
+      : 'NO RECORD YET';
     this.el.bestLine.textContent = text;
     this.el.bestLineEnd.textContent = text;
     const rec = isRecord && b.waves > 0;
@@ -232,12 +232,12 @@ export class Hud {
     this.el.bestLineEnd.classList.toggle('record', rec);
   }
 
-  // ---------- volba vylepšení mezi vlnami ----------
+  // ---------- between-wave perk choice ----------
   showPerks(choices, onPick, waveNum) {
     this._perkChoices = choices;
     this._perkPick = onPick;
-    this.el.perkTitle.textContent = 'VYBER SI VÝHODU';
-    this.el.perkSub.textContent = 'Vlna ' + waveNum + ' přežita. Jedna výhoda platí do konce běhu.';
+    this.el.perkTitle.textContent = 'CHOOSE A PERK';
+    this.el.perkSub.textContent = 'Wave ' + waveNum + ' survived. One perk applies until the end of the run.';
     const wrap = this.el.perkCards;
     wrap.textContent = '';
     choices.forEach((c, i) => {
@@ -257,8 +257,8 @@ export class Hud {
       const stack = document.createElement('span');
       stack.className = 'pstack';
       stack.textContent = c.max === Infinity
-        ? 'OPAKOVATELNÉ'
-        : 'ÚROVEŇ ' + (c.stacks + 1) + ' / ' + c.max;
+        ? 'REPEATABLE'
+        : 'LEVEL ' + (c.stacks + 1) + ' / ' + c.max;
       b.append(key, name, desc, stack);
       b.addEventListener('click', () => this._choosePerk(i));
       wrap.appendChild(b);
@@ -287,7 +287,7 @@ export class Hud {
     if (cb) cb(c.id);
   }
 
-  // ---------- HUD hodnoty ----------
+  // ---------- HUD values ----------
   setHP(hp, max) {
     this._hp = hp;
     this._maxHp = max || this._maxHp;
@@ -320,7 +320,7 @@ export class Hud {
     if (on === this._lastFlash) return;
     this._lastFlash = on;
     this.el.flashRow.classList.toggle('off', !on);
-    this.el.flashVal.textContent = on ? 'ZAP' : 'VYP';
+    this.el.flashVal.textContent = on ? 'ON' : 'OFF';
   }
 
   setWave(n) { this.el.waveVal.textContent = String(n); }
@@ -344,7 +344,7 @@ export class Hud {
     this._bossPct = -1;
   }
 
-  // Červený oblouk na okraji obrazovky ve směru, odkud přišel zásah.
+  // A red arc at the screen edge toward where the hit came from.
   damageDirection(angleDeg) {
     const el = this._arcs[this._arcIdx++ % this._arcs.length];
     el.style.transform = 'rotate(' + angleDeg.toFixed(1) + 'deg)';
@@ -356,7 +356,7 @@ export class Hud {
   setKills(k) {
     this.el.killsVal.textContent = String(k);
     this.el.kills.classList.remove('pop');
-    void this.el.kills.offsetWidth; // restart animace
+    void this.el.kills.offsetWidth; // restart the animation
     this.el.kills.classList.add('pop');
   }
 
@@ -379,7 +379,7 @@ export class Hud {
     this._hmTimer = setTimeout(() => el.classList.remove('show'), kill ? 220 : 180);
   }
 
-  // ---------- plovoucí čísla poškození ----------
+  // ---------- floating damage numbers ----------
   hitNumber(pos, amount, opts = {}) {
     if (!this._dnPool.length || !pos || !isFinite(amount) || amount < 1) return;
     const el = this._dnPool.pop();
@@ -428,7 +428,7 @@ export class Hud {
       const t = 1 - d.life / d.max;
       const x = (this._dv.x * 0.5 + 0.5) * w + d.vx * t;
       const y = (-this._dv.y * 0.5 + 0.5) * h - t * d.rise;
-      // Vzdálená čísla zmenšit, aby neplandala přes celou obrazovku.
+      // Shrink distant numbers so they do not float across the whole screen.
       const dist = d.pos.distanceTo(camera.position);
       const distScale = Math.max(0.62, Math.min(1.1, Math.sqrt(8 / Math.max(dist, 1))));
       const sc = d.scale * distScale * (1 + 0.22 * Math.min(t * 3, 1));
@@ -439,7 +439,7 @@ export class Hud {
     this._dnActive.length = write;
   }
 
-  // ---------- značky hrozeb u okrajů obrazovky ----------
+  // ---------- threat markers at the screen edges ----------
   setThreatMarks(marks) {
     const els = this._threatEls;
     for (let i = 0; i < els.length; i++) {
@@ -466,21 +466,21 @@ export class Hud {
     this._dmg = Math.min(1, this._dmg + amount);
   }
 
-  // voláno každý snímek – jen vizuální odeznívání
+  // called every frame – purely visual fading
   update(dtReal, nowReal, camera) {
     this._updateDamageNumbers(dtReal, camera);
     this._dmg = Math.max(0, this._dmg - dtReal * 1.7);
     let base = this._dmg * 0.85;
     if (this._low) base = Math.max(base, 0.18);
-    // Zapisuj styl jen při skutečné změně – jinak prohlížeč každý frame
-    // přepočítává styly zbytečně.
+    // Write styles only on an actual change – otherwise the browser recomputes
+    // styles every frame for nothing.
     const op = base.toFixed(3);
     if (op !== this._lastVignette) {
       this._lastVignette = op;
       this.el.vignette.style.opacity = op;
     }
 
-    // Tlukot srdce při málo životě – čím blíž smrti, tím rychlejší.
+    // Heartbeat at low health – the closer to death, the faster.
     const frac = this._maxHp > 0 ? Math.max(0, this._hp / this._maxHp) : 1;
     const beatGap = 0.55 + 0.55 * frac;
     if (this._low && nowReal - this._lastBeat > beatGap) {

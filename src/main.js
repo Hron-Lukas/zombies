@@ -1,4 +1,4 @@
-// Mrtvé město – hlavní modul: boot, smyčka, vlny, input, pointer lock, stav hry.
+// Dead City – main module: boot, loop, waves, input, pointer lock, game state.
 import * as THREE from 'three';
 import { buildCity, getMap, DEFAULT_MAP } from './city.js';
 import { Player } from './player.js';
@@ -20,25 +20,25 @@ import { getDiff } from './difficulty.js';
 import { clamp, rand, pick, pointBlocked } from './utils.js';
 
 const canvas = document.getElementById('game-canvas');
-// Telefon/tablet: menší obrazovka i GPU, takže mírně ustoupíme v kvalitě.
-// Stejná detekce rozhoduje i o zapnutí dotykového ovládání.
+// Phone/tablet: smaller screen and GPU, so we step down in quality a little.
+// The same detection also decides whether touch controls are enabled.
 const touchDevice = isTouchDevice();
 
-// Když prohlížeč WebGL nespustí, nesmí zůstat jen černé plátno bez vysvětlení.
+// If the browser cannot start WebGL, we must not leave just a black canvas unexplained.
 function fatalError(text) {
   const el = document.createElement('div');
   el.className = 'overlay';
-  el.innerHTML = '<div class="menuCard"><h2>CHYBA</h2><p class="tagline"></p></div>';
+  el.innerHTML = '<div class="menuCard"><h2>ERROR</h2><p class="tagline"></p></div>';
   el.querySelector('.tagline').textContent = text;
   document.body.appendChild(el);
 }
 
-// ---------- renderer / scéna ----------
+// ---------- renderer / scene ----------
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: !touchDevice, powerPreference: 'high-performance' });
 } catch (err) {
-  fatalError('Prohlížeč nedokázal spustit WebGL. Zkus jiný prohlížeč nebo zapni hardwarovou akceleraci.');
+  fatalError('Your browser could not start WebGL. Try another browser or enable hardware acceleration.');
   throw err;
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, touchDevice ? 1.25 : 1.5));
@@ -52,9 +52,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070a10);
 scene.fog = new THREE.FogExp2(0x070a10, 0.011);
 
-// Procedurální environment mapa (IBL): noční obloha s teplým nádechem města
-// na horizontu. Dává realistické odlesky mokrému asfaltu, autům i zbraním,
-// aniž by scéna potřebovala HDRI soubor.
+// Procedural environment map (IBL): night sky with a warm tint of the city
+// on the horizon. It gives realistic reflections to wet asphalt, cars and weapons,
+// without the scene needing an HDRI file.
 function buildEnvironment(renderer) {
   const W = 512, H = 256;
   const cv = document.createElement('canvas');
@@ -70,7 +70,7 @@ function buildEnvironment(renderer) {
   x.fillStyle = sky;
   x.fillRect(0, 0, W, H);
 
-  // měsíc – slabý chladný záblesk nad horizontem
+  // moon – a faint cold glow above the horizon
   const moonG = x.createRadialGradient(W * 0.68, H * 0.2, 2, W * 0.68, H * 0.2, 46);
   moonG.addColorStop(0, 'rgba(210, 224, 255, 0.85)');
   moonG.addColorStop(0.22, 'rgba(150, 175, 220, 0.32)');
@@ -78,7 +78,7 @@ function buildEnvironment(renderer) {
   x.fillStyle = moonG;
   x.fillRect(0, 0, W, H);
 
-  // teplé světelné kopule města podél horizontu
+  // warm city light domes along the horizon
   for (let i = 0; i < 22; i++) {
     const px = rand(W), py = H * 0.5 + rand(-5, 7);
     const r = rand(12, 46);
@@ -100,17 +100,17 @@ function buildEnvironment(renderer) {
   return env.texture;
 }
 scene.environment = buildEnvironment(renderer);
-// Jen jemný nádech – noc má zůstat tmavá, odlesky nesmí přebít světla.
+// Just a subtle touch – the night should stay dark; reflections must not overpower the lights.
 scene.environmentIntensity = 0.34;
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.08, 300);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-// Globální jas noční scény (1 = původní, vyšší = světlejší hra).
+// Global brightness of the night scene (1 = original, higher = brighter game).
 const LIGHT_GAIN = 1.4;
 
-// ---------- světla ----------
+// ---------- lights ----------
 const hemi = new THREE.HemisphereLight(0x4f6583, 0x1f1b16, 0.95);
 scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xb8c8e8, 2.05);
@@ -128,13 +128,13 @@ moon.shadow.normalBias = 0.03;
 scene.add(moon);
 scene.add(moon.target);
 
-// Chladné protisvětlo z opačné strany – obrysy budov a zombíků se odlepí od tmy.
+// Cold rim light from the opposite side – building and zombie silhouettes separate from the dark.
 const fill = new THREE.DirectionalLight(0x3c5a86, 0.6);
 fill.position.set(-22, 14, -18);
 scene.add(fill);
 
-// Atmosféra mapy: mlha, obloha, měsíc a protisvětlo. Jednotlivé mapy se tak
-// liší nejen půdorysem, ale i barvou a hustotou noci.
+// Map atmosphere: fog, sky, moon and rim light. Individual maps thus differ
+// not only in layout but also in the color and density of the night.
 function applyAtmosphere(def) {
   const a = def.ambience;
   scene.background.set(a.background);
@@ -143,8 +143,8 @@ function applyAtmosphere(def) {
   scene.environmentIntensity = a.envIntensity * Math.min(LIGHT_GAIN, 1.8);
   hemi.color.set(a.hemiSky);
   hemi.groundColor.set(a.hemiGround);
-  // Jasnější noc: jednotný zisk pro všechna světla mapy. Drží vzájemné poměry
-  // i charakter map, jen zvedne expozici scény, aby se dalo hrát bez svítilny.
+  // Brighter night: a uniform gain for all map lights. It keeps the mutual ratios
+  // and the character of each map, only lifting the scene exposure so the game is playable without the flashlight.
   hemi.intensity = a.hemi * LIGHT_GAIN;
   moon.color.set(a.moonColor);
   moon.intensity = a.moon * LIGHT_GAIN;
@@ -153,12 +153,12 @@ function applyAtmosphere(def) {
   if (weather && weather.setBases) weather.setBases(scene.background, scene.fog.color);
 }
 
-// Filmový post-processing (HDR scéna -> ACES + grading + viněta + zrno).
+// Cinematic post-processing (HDR scene -> ACES + grading + vignette + grain).
 const postfx = new PostFX(renderer, scene, camera, { samples: touchDevice ? 2 : 4 });
 
-// ---------- systémy ----------
+// ---------- systems ----------
 const audio = new AudioSys();
-// Uložená volba mapy platí hned při startu, aby se město nestavělo dvakrát.
+// The saved map choice applies right at startup so the city is not built twice.
 const initialMap = getMap(localStorage.getItem('mm_map') || DEFAULT_MAP);
 const city = buildCity(scene, renderer, initialMap);
 const effects = new Effects(scene);
@@ -176,16 +176,16 @@ const pickups = new Pickups(scene, player, weapons, audio, hud, grenades);
 const radar = new Radar({ horde, player, barrels, pickups, drones });
 const perks = new Perks({ player, weapons });
 
-// Dotykové ovládání se na počítači vůbec nepřipojí (display: none + žádné
-// listenery). Akce jen předává stávajícím systémům, takže logika zbraní,
-// granátů i svítilny zůstává jediná.
+// Touch controls do not attach at all on desktop (display: none + no
+// listeners). They only forward actions to the existing systems, so the weapon,
+// grenade and flashlight logic stays single.
 const touch = new TouchControls({
   onPause: () => pauseGame(),
   onReload: () => { weapons.wantReload = true; },
   onGrenade: () => grenades.throwGrenade(),
   onFlashlight: () => {
     const on = weapons.toggleFlashlight();
-    hud.banner(on ? 'SVÍTILNA ZAPNUTA' : 'SVÍTILNA VYPNUTA', '', 900);
+    hud.banner(on ? 'FLASHLIGHT ON' : 'FLASHLIGHT OFF', '', 900);
     return on;
   },
   onJump: () => { jumpQueued = true; },
@@ -193,7 +193,7 @@ const touch = new TouchControls({
   getFlashlight: () => weapons.flashlightOn,
 });
 
-// ---------- stav hry ----------
+// ---------- game state ----------
 let gameState = 'menu'; // menu | playing | paused | dead
 const stats = { kills: 0, headshots: 0 };
 
@@ -216,23 +216,23 @@ const wave = {
         this.cap = Math.min(Math.round((12 + this.num * 3) * D.cap), 55);
         this.spawnT = 0.4;
         this.phase = 'spawning';
-        // obtížnost násobí postupné škálování vln, normal zůstává baseline
+        // difficulty multiplies the progressive wave scaling; normal stays the baseline
         horde.hpScale = Math.min(1 + (this.num - 1) * 0.06, 1.8) * D.hp;
         horde.dmgScale = Math.min(1 + this.num * 0.02, 1.5) * D.dmg;
         horde.speedScale = Math.min(1 + this.num * 0.02, 1.25) * D.speed;
         hud.setWave(this.num);
         const subs = [
-          'Slyšíš je, jak se blíží…',
-          'Cítí tvoji krev.',
-          'Z ulic se ozývá šklevení.',
-          'Nikdy nekončí.',
-          'Město je mrtvé. Ty nejsi.',
+          'You can hear them coming…',
+          'They can smell your blood.',
+          'The streets are full of grinning faces.',
+          'It never ends.',
+          'The city is dead. You are not.',
         ];
         const droneCount = D.drones
           ? Math.min(D.drones + Math.floor((this.num - 1) / 3), 3) : 0;
-        hud.banner('VLNA ' + this.num,
-          (bossWave ? 'ŘEZNÍK SE PROBOJUJE TROSKAMI' : subs[Math.min(this.num - 1, subs.length - 1)])
-          + (droneCount ? ' Pozor na drony!' : ''));
+        hud.banner('WAVE ' + this.num,
+          (bossWave ? 'THE BUTCHER BREAKS THROUGH THE RUBBLE' : subs[Math.min(this.num - 1, subs.length - 1)])
+          + (droneCount ? ' Watch out for drones!' : ''));
         audio.waveHorn();
         for (let i = 0; i < droneCount; i++) drones.spawn(this.num);
         if (bossWave) {
@@ -242,7 +242,7 @@ const wave = {
           };
           this.boss = horde.spawn('boss', pos.x, pos.z);
           if (this.boss) {
-            hud.showBoss('ŘEZNÍK', this.boss.hp, this.boss.maxHp);
+            hud.showBoss('BUTCHER', this.boss.hp, this.boss.maxHp);
             audio.bossRoar();
           }
         }
@@ -259,12 +259,12 @@ const wave = {
       }
       if (this.budget <= 0) this.phase = 'active';
     } else if (this.phase === 'active') {
-      // Drony drží vlnu otevřenou, dokud nespadnou – jinak by banner
-      // „VLNA VYČIŠTĚNA“ mohl přijít uprostřed náletu.
+      // Drones keep the wave open until they go down – otherwise the banner
+      // "WAVE CLEARED" could appear in the middle of an air raid.
       if (horde.alive === 0 && drones.count === 0) {
         this.phase = 'intermission';
         this.interT = 7;
-        hud.banner('VLNA VYČIŠTĚNA', 'Nabij se. Další přichází.');
+        hud.banner('WAVE CLEARED', 'Reload. The next one is coming.');
         player.heal(15 * getDiff(hud.diffId).heal);
         grenades.add(1);
         audio.waveClear();
@@ -274,8 +274,8 @@ const wave = {
   },
 };
 
-// Mezi vlnami se hra zastaví a nabídne tři vylepšení. Vytáhneme kurzor,
-// aby šla karta vybrat myší; svět zůstane stát, dokud hráč nevolí.
+// Between waves the game pauses and offers three perks. We release the cursor
+// so a card can be picked with the mouse; the world stands still until the player chooses.
 wave.onCleared = () => {
   if (gameState !== 'playing') return;
   gameState = 'perk';
@@ -293,7 +293,7 @@ wave.onCleared = () => {
     perks.take(id);
     hud.hidePerks();
     if (gameState !== 'perk') return;
-    // Volba už byla oddech – další vlnu nenaťahuj zbytečně dlouhým čekáním.
+    // The choice was already a breather – do not stretch the next wave with a needlessly long wait.
     wave.interT = Math.min(wave.interT, 3);
     gameState = 'playing';
     requestLock();
@@ -324,13 +324,13 @@ function findSpawnPos() {
     if (pointBlocked(x, z, city.colliders, 0.9)) continue;
     return { x, z };
   }
-  // fallback: kruh kolem hráče
+  // fallback: a circle around the player
   const a = rand(Math.PI * 2);
   return { x: clamp(P.x + Math.cos(a) * 30, -half, half), z: clamp(P.z + Math.sin(a) * 30, -half, half) };
 }
 
-// Adaptivní hudba: čím blíž je nejbližší živý zombík, tím víc basového dronu.
-// Boss přidá druhou vrstvu. Počítá se jen 5x za sekundu, ne každý snímek.
+// Adaptive music: the closer the nearest living zombie, the more bass drone.
+// The boss adds a second layer. It is computed only 5 times per second, not every frame.
 let threatT = 0;
 function updateThreat() {
   let near = 60;
@@ -349,7 +349,7 @@ function updateThreat() {
   audio.setThreat(clamp(1 - (near - 2) / 30, 0, 1), boss);
 
   if (gameState !== 'playing') { hud.clearThreat(); return; }
-  // Značky jen pro zombíky mimo výhled – do stran, odkud přicházejí.
+  // Markers only for zombies outside the view – to the sides they are coming from.
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
   const marks = [];
@@ -378,7 +378,7 @@ function updateThreat() {
   hud.setThreatMarks(out);
 }
 
-// ---------- callbacky ----------
+// ---------- callbacks ----------
 horde.onDeath = (z, headshot) => {
   stats.kills++;
   if (headshot) stats.headshots++;
@@ -393,7 +393,7 @@ horde.onDeath = (z, headshot) => {
   if (z.type === 'boss') {
     wave.boss = null;
     hud.hideBoss();
-    hud.banner('ŘEZNÍK PORAŽEN', 'Město na chvíli ztichlo.');
+    hud.banner('BUTCHER DEFEATED', 'The city falls silent for a moment.');
     player.heal(35);
     pickups.spawn('health', z.pos.x + 1.2, z.pos.z);
     pickups.spawn('shells', z.pos.x - 1.2, z.pos.z);
@@ -445,7 +445,7 @@ hud.onResume = () => resumeGame();
 hud.onRestart = () => startGame();
 hud.onMenu = () => backToMenu();
 hud.setMap(initialMap.id);
-// Výběr mapy v menu město rovnou přestaví – pod overlayem je vidět náhled.
+// Picking a map in the menu rebuilds the city right away – a preview is visible under the overlay.
 hud.onMapChange = (id) => {
   if (gameState !== 'menu') return;
   switchMap(getMap(id));
@@ -472,7 +472,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') grenades.throwGrenade();
   if (e.code === 'KeyF') {
     const on = weapons.toggleFlashlight();
-    hud.banner(on ? 'SVÍTILNA ZAPNUTA' : 'SVÍTILNA VYPNUTA', '', 900);
+    hud.banner(on ? 'FLASHLIGHT ON' : 'FLASHLIGHT OFF', '', 900);
   }
   if (e.code === 'Digit1') weapons.wantSwitch = 0;
   if (e.code === 'Digit2') weapons.wantSwitch = 1;
@@ -480,7 +480,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyM') {
     const m = audio.toggleMute();
-    hud.banner(m ? 'ZVUK VYPNUT' : 'ZVUK ZAPNUT', '', 900);
+    hud.banner(m ? 'SOUND OFF' : 'SOUND ON', '', 900);
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -503,10 +503,10 @@ window.addEventListener('mousemove', (e) => {
   applyLook(e.movementX, e.movementY, 1);
 });
 
-// Stejná citlivost i škálování při ADS pro myš a tažení prstem.
+// The same sensitivity and ADS scaling for the mouse and finger drag.
 function applyLook(dx, dy, mul = 1) {
   const base = 0.0021 * hud.settings.sens * mul;
-  // škálování citlivosti při ADS (tan poměru FOV)
+  // sensitivity scaling while ADS (tan of the FOV ratio)
   const hip = 75 * (Math.PI / 180);
   const ads = weapons.def.adsFov * (Math.PI / 180);
   const scale = lerpNum(1, Math.tan(ads / 2) / Math.tan(hip / 2), weapons.adsAmount);
@@ -525,12 +525,12 @@ window.addEventListener('wheel', (e) => {
 function lerpNum(a, b, t) { return a + (b - a) * t; }
 
 function requestLock() {
-  // Dotykové ovládání kurzor nezamyká – zámek by jen vyvolal pauzu.
+  // Touch controls do not lock the cursor – the lock would only trigger a pause.
   if (touch.enabled) return;
   try {
     const p = canvas.requestPointerLock();
     if (p && p.catch) p.catch(() => {});
-  } catch (err) { /* starší prohlížeče */ }
+  } catch (err) { /* older browsers */ }
 }
 
 document.addEventListener('pointerlockchange', () => {
@@ -538,8 +538,8 @@ document.addEventListener('pointerlockchange', () => {
   if (!touch.enabled && !locked && gameState === 'playing') pauseGame();
 });
 
-// Přestaví město, barely i cíle střelby. Volá se jen při skutečné změně mapy,
-// takže restart stejné mapy je okamžitý.
+// Rebuilds the city, barrels and shoot targets. Called only on an actual map change,
+// so restarting the same map is instant.
 function switchMap(def) {
   if (city.map.id === def.id) return;
   city.rebuild(def);
@@ -549,7 +549,7 @@ function switchMap(def) {
   player.reset(city.spawn);
 }
 
-// Společné vyčištění rozehrané hry – používá start i návrat do menu.
+// Shared cleanup of an in-progress game – used by both start and returning to the menu.
 function resetRun() {
   player.reset(city.spawn);
   horde.clear();
@@ -579,13 +579,13 @@ function startGame() {
   gameState = 'playing';
   hud.showGame();
   touch.reset();
-  // Celoobrazovkový režim jen na skutečném dotyku; selhání nevadí.
+  // Fullscreen only on a real touch device; a failure is fine.
   touch.enterFullscreen();
   requestLock();
 }
 
-// Návrat do menu (z pauzy i z game over) – výběr mapy tak zůstává dostupný
-// i později, bez načítání stránky.
+// Return to the menu (from pause and game over) – the map choice thus remains available
+// later on too, without reloading the page.
 function backToMenu() {
   if (gameState === 'menu') return;
   gameState = 'menu';
@@ -618,11 +618,11 @@ function resumeGame() {
   requestLock();
 }
 
-// ---------- smyčka ----------
+// ---------- loop ----------
 const timer = new THREE.Timer();
 timer.connect(document);
 const eyeV = new THREE.Vector3();
-// Znovupoužívané vstupy – smyčka nealokuje objekty každý frame.
+// Reused inputs – the loop allocates no objects every frame.
 const input = { fwd: false, back: false, left: false, right: false, sprint: false, jumpQueued: false, axisX: null, axisY: null };
 const inputW = { firing: false, ads: false, movement: 0 };
 
@@ -639,7 +639,7 @@ renderer.setAnimationLoop(() => {
   city.update(dt);
 
   if (gameState === 'playing') {
-    // Dotykový joystick dodává analogový směr; klávesy fungují dál.
+    // The touch joystick supplies an analog direction; keys still work.
     if (touch.enabled && touch.stickActive) {
       input.axisX = touch.axisX;
       input.axisY = touch.axisY;
@@ -655,7 +655,7 @@ renderer.setAnimationLoop(() => {
       || (touch.enabled && touch.sprint);
     input.jumpQueued = jumpQueued;
     jumpQueued = false;
-    // Tažení prstem se aplikuje jednou za snímek, stejně jako pohyb myši.
+    // Finger drag is applied once per frame, just like mouse movement.
     if (touch.enabled && (touch.lookX || touch.lookY)) {
       if (!player.dead) applyLook(touch.lookX, touch.lookY, 1.35);
       touch.lookX = 0;
@@ -677,7 +677,7 @@ renderer.setAnimationLoop(() => {
     if (threatT <= 0) { threatT = 0.2; updateThreat(); }
     if (wave.boss) hud.setBossHP(wave.boss.hp, wave.boss.maxHp);
 
-    // kamera
+  // camera
     player.getEyePos(eyeV);
     camera.position.copy(eyeV).add(effects.shakeOffset);
     camera.rotation.set(
@@ -685,7 +685,7 @@ renderer.setAnimationLoop(() => {
       player.yaw + weapons.recoilY,
       effects.shakeRoll
     );
-    // FOV pro ADS + jemné rozšíření při sprintu
+    // FOV for ADS + a slight widening while sprinting
     const sprintFov = 4.5 * player.sprintAmt * (1 - weapons.adsAmount);
     const targetFov = 75 + (weapons.def.adsFov - 75) * weapons.adsAmount + sprintFov;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -698,17 +698,17 @@ renderer.setAnimationLoop(() => {
     hud.setCrosshairSpread(6 + spreadDeg * 6.5, weapons.adsAmount > 0.6);
     hud.update(dt, nowReal, camera);
   } else if (gameState === 'perk') {
-    // hra stojí, jen HUD dobíhá – hráč vybírá vylepšení
+    // the game is paused, only the HUD catches up – the player is choosing a perk
     hud.update(dt, nowReal, camera);
   } else if (gameState === 'menu') {
-    // pomalá otočka na místě – ukázka města pod menu
+    // slow turn in place – a showcase of the city under the menu
     player.yaw += dt * 0.07;
     player.getEyePos(eyeV);
     camera.position.copy(eyeV);
     camera.rotation.set(-0.03, player.yaw, 0);
     if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
   } else if (gameState === 'dead') {
-    // kamera pomalu klesá k zemi
+    // the camera slowly sinks to the ground
     player.getEyePos(eyeV);
     camera.position.copy(eyeV).add(effects.shakeOffset);
     camera.rotation.set(player.pitch * (1 - player.deathT) - player.deathT * 0.15,
@@ -717,7 +717,7 @@ renderer.setAnimationLoop(() => {
     hud.update(dt, nowReal, camera);
   }
 
-  // měsíc se posouvá s hráčem (stíny zůstávají ostré kolem hráče)
+  // the moon moves with the player (shadows stay sharp around the player)
   const px = camera.position.x, pz = camera.position.z;
   moon.position.set(px + 18, 26, pz + 12);
   moon.target.position.set(px, 0, pz);
@@ -734,7 +734,7 @@ window.addEventListener('resize', () => {
   postfx.setSize();
 });
 
-// ---------- debug / test hooky ----------
+// ---------- debug / test hooks ----------
 window.game = {
   renderer, scene, camera, player, horde, barrels, weapons, pickups, grenades, radar, drones, city, hud, effects, audio, weather, perks, postfx, touch, touchDevice,
   state: () => gameState,

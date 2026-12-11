@@ -1,6 +1,6 @@
-// Pickupy: lékárničky a náboje padající ze zombie. Plavou, rotují, po chvíli zmizí.
-// Všechny druhy jedou přes jediný InstancedMesh s barvou na instanci
-// (24 draw callů -> 1), takže drop z hordy nezvedá cenu snímku.
+// Pickups: medkits and ammo dropping from zombies. They float, rotate and disappear after a while.
+// All kinds run through a single InstancedMesh with per-instance color
+// (24 draw calls -> 1), so horde drops do not raise the frame cost.
 import * as THREE from 'three';
 import { rand } from './utils.js';
 
@@ -84,7 +84,7 @@ export class Pickups {
       this._dummy.scale.setScalar(t.size * pulse);
       this._dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this._dummy.matrix);
-      // sebrání
+      // pickup
       const dx = P.x - s.x, dz = P.z - s.z;
       if (dx * dx + dz * dz < 1.5 * 1.5 && !this.player.dead) {
         let taken = false;

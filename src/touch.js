@@ -1,10 +1,10 @@
-// Dotykové ovládání pro telefony a tablety.
+// Touch controls for phones and tablets.
 //
-// Levá spodní část obrazovky je joystick, kamkoli na plátně se dá tažením
-// mířit a vpravo dole jsou akční tlačítka. Modul jen sbírá vstupy; pohyb、
-// střelbu a míření aplikuje hlavní smyčka, takže myš a klávesnice zůstávají
-// beze změny. Aktivace: primárně dotykový ukazatel (pointer: coarse),
-// pro testování lze vynutit parametrem ?touch=1 nebo vypnout ?touch=0.
+// The bottom left of the screen is a joystick; anywhere on the canvas you can
+// aim by dragging, and the action buttons are at the bottom right. The module only collects input; movement,
+// shooting and aiming are applied by the main loop, so the mouse and keyboard stay
+// unchanged. Activation: primarily a touch pointer (pointer: coarse),
+// for testing it can be forced with ?touch=1 or disabled with ?touch=0.
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +36,7 @@ export class TouchControls {
     this.jumpBtn = $('tJump');
     this.pauseBtn = $('tPause');
 
-    // Bez kompletního DOM se raději nepřipojuj – hra musí zůstat hratelná.
+    // Without a complete DOM, better not to attach – the game must stay playable.
     if (!this.canvas || !this.stick || !this.knob || !this.fireBtn) {
       this.enabled = false;
       return;
@@ -50,14 +50,14 @@ export class TouchControls {
     this.onSwitch = opts.onSwitch || null;
     this.getFlashlight = opts.getFlashlight || null;
 
-    // ---------- stav, který čte hlavní smyčka ----------
+    // ---------- state read by the main loop ----------
     this.axisX = 0;          // -1 vlevo .. 1 vpravo
-    this.axisY = 0;          // -1 vzad .. 1 vpřed
+    this.axisY = 0;          // -1 backward .. 1 forward
     this.stickActive = false;
-    this.sprint = false;     // plný joystick = sprint
-    this.firing = false;     // držení PALBY (s krátkým dozvukem na ťuknutí)
-    this.ads = false;        // zaměření je na dotyku přepínač
-    this.lookX = 0;          // nasčítané pixely k aplikaci v hlavní smyčce
+    this.sprint = false;     // full joystick = sprint
+    this.firing = false;     // holding FIRE (with a short tail on a tap)
+    this.ads = false;        // on touch, aiming is a toggle
+    this.lookX = 0;          // accumulated pixels to apply in the main loop
     this.lookY = 0;
 
     this._stickId = null;
@@ -70,9 +70,9 @@ export class TouchControls {
     this._hapticOk = typeof navigator.vibrate === 'function';
 
     document.body.classList.add('touch');
-    // Na dotyku nemá smysl nabádat ke stisku R – tlačítko NABÍT je na obrazovce.
+    // On touch it makes no sense to prompt pressing R – the RELOAD button is on screen.
     const reloadHint = $('reloadHint');
-    if (reloadHint) reloadHint.textContent = 'NABÍT';
+    if (reloadHint) reloadHint.textContent = 'RELOAD';
     if (this.flashBtn && this.getFlashlight) {
       this.flashBtn.classList.toggle('on', !!this.getFlashlight());
     }
@@ -87,7 +87,7 @@ export class TouchControls {
       e.preventDefault();
       this._stickId = e.pointerId;
       this.stickActive = true;
-      try { this.stick.setPointerCapture(e.pointerId); } catch (err) { /* syntetické eventy */ }
+      try { this.stick.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
       this._updateStick(e);
     };
     const move = (e) => {
@@ -132,7 +132,7 @@ export class TouchControls {
       this.knob.style.transform = 'translate3d(0,0,0)';
       return;
     }
-    // Po mrtvé zóně se rozsah přeškáluje, aby byl pohyb plynulý od nuly.
+    // After the dead zone the range is rescaled so movement is smooth from zero.
     const k = ((mag - DEADZONE) / (1 - DEADZONE)) / mag;
     this.axisX = nx * k;
     this.axisY = ny * k;
@@ -153,7 +153,7 @@ export class TouchControls {
     this.knob.style.transform = 'translate3d(0,0,0)';
   }
 
-  // ---------- míření tažením ----------
+  // ---------- aim by dragging ----------
   _bindLook() {
     const down = (e) => {
       if (this._lookId !== null) return;
@@ -161,7 +161,7 @@ export class TouchControls {
       this._lookId = e.pointerId;
       this._lookLastX = e.clientX;
       this._lookLastY = e.clientY;
-      try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* syntetické eventy */ }
+      try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
     };
     const move = (e) => {
       if (e.pointerId !== this._lookId) return;
@@ -170,7 +170,7 @@ export class TouchControls {
       const dy = e.clientY - this._lookLastY;
       this._lookLastX = e.clientX;
       this._lookLastY = e.clientY;
-      // Ochrana proti skoku po změně orientace nebo ztrátě pointer capture.
+      // Guards against a jump after an orientation change or a lost pointer capture.
       this.lookX += Math.max(-120, Math.min(120, dx));
       this.lookY += Math.max(-120, Math.min(120, dy));
     };
@@ -183,7 +183,7 @@ export class TouchControls {
     this.canvas.addEventListener('pointercancel', up);
   }
 
-  // ---------- akční tlačítka ----------
+  // ---------- action buttons ----------
   _tap(el, fn) {
     if (!el || !fn) return;
     el.addEventListener('pointerdown', (e) => {
@@ -205,14 +205,14 @@ export class TouchControls {
       this.firing = true;
       this.fireBtn.classList.add('on');
       this._haptic();
-      try { this.fireBtn.setPointerCapture(e.pointerId); } catch (err) { /* syntetické eventy */ }
+      try { this.fireBtn.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
     };
     const up = (e) => {
       if (e.pointerId !== this._fireId) return;
       e.preventDefault();
       this._fireId = null;
       this._fireHeld = false;
-      // Krátký dozvuk zajistí výstřel i při velmi rychlém ťuknutí.
+      // A short tail guarantees a shot even on a very quick tap.
       this._fireLinger = 0.14;
       this.fireBtn.classList.remove('on');
     };
@@ -243,17 +243,17 @@ export class TouchControls {
       this.aimBtn.classList.toggle('on', this.ads);
     });
 
-    // Změna orientace nebo velikosti okna nesmí nechat viset stisknutý vstup.
+    // An orientation or window size change must not leave an input stuck.
     window.addEventListener('orientationchange', () => this.reset());
     window.addEventListener('blur', () => this.reset());
   }
 
   _haptic() {
     if (!this._hapticOk) return;
-    try { navigator.vibrate(8); } catch (err) { /* zakázáno prohlížečem */ }
+    try { navigator.vibrate(8); } catch (err) { /* blocked by the browser */ }
   }
 
-  // Volá se každý snímek – jen doznívání střelby.
+  // Called every frame – only the firing tail.
   update(dt) {
     if (!this.enabled) return;
     if (!this._fireHeld && this.firing) {
@@ -265,7 +265,7 @@ export class TouchControls {
     }
   }
 
-  // Uvolní všechny stisky; volá se při pauze, smrti a návratu do menu.
+  // Releases all presses; called on pause, death and returning to the menu.
   reset() {
     if (!this.enabled) return;
     this._releaseStick();
@@ -281,8 +281,8 @@ export class TouchControls {
     if (this.aimBtn) this.aimBtn.classList.remove('on');
   }
 
-  // Na skutečném dotykovém zařízení zkusí celoobrazovkový režim a šířku.
-  // Musí se volat synchronně z uživatelského gesta (klik na SPUSTIT).
+  // On a real touch device tries fullscreen and landscape.
+  // Must be called synchronously from a user gesture (click on START).
   enterFullscreen() {
     if (!this.enabled || !this.nativeTouch) return;
     const el = document.documentElement;
@@ -300,6 +300,6 @@ export class TouchControls {
           } catch (err) { /* orientaci nejde zamknout */ }
         }).catch(() => {});
       }
-    } catch (err) { /* fullscreen není dostupný */ }
+    } catch (err) { /* fullscreen is not available */ }
   }
 }

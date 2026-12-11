@@ -1,9 +1,9 @@
-// Horda zombie: 6 InstancedMesh (torzo, hlava, 2 ruce, 2 nohy) => celá horda
-// stojí ~6 draw callů. FSM: rise -> chase -> attack -> dying -> dead.
-// Steering: seek + separace + vyhýbání kolizím + detour guard proti uvíznutí.
-// Animace: každý typ má jinou siluetu (hubený běžec, široký rváč, boss),
-// trup se naklání podle stavu, hlava sleduje hráče a útok má čitelný náběh
-// i následný výpad (follow-through). Vše je procedurální, žádné klipy.
+// Zombie horde: 6 InstancedMesh (torso, head, 2 arms, 2 legs) => the whole horde
+// costs ~6 draw calls. FSM: rise -> chase -> attack -> dying -> dead.
+// Steering: seek + separation + collision avoidance + a detour guard against getting stuck.
+// Animation: each type has a different silhouette (thin runner, broad brawler, boss),
+// the torso leans according to state, the head tracks the player and the attack has a readable wind-up
+// and follow-through. Everything is procedural, no clips.
 import * as THREE from 'three';
 import { clamp, dampAngle, lerp, rand, pick, easeOutCubic, collideCircleXZ } from './utils.js';
 import { spatialParams } from './audio.js';
@@ -15,8 +15,8 @@ export const ZTYPES = {
   boss: { hp: 950, speed: [1.55, 1.8], dmg: 34, reach: 2.5, attackCd: 2.0, scale: 1.8, skin: ['#8a7d68'] },
 };
 
-// Proporce částí těla + základní předklon. Běžec je hubený a skrčený,
-// rváč a řezník naopak mohutní, takže se dají rozeznat i v dešti a tmě.
+// Body part proportions + base forward lean. The runner is thin and crouched,
+// the brawler and butcher are bulky instead, so they are recognizable even in rain and dark.
 const BODY = {
   walker: { torso: [1.0, 1.0, 1.0], head: [1.0, 1.0, 1.0], arm: [1.0, 1.0, 1.0], leg: [1.0, 1.0, 1.0], lean: 0.14 },
   runner: { torso: [0.88, 0.94, 0.9], head: [0.92, 0.94, 0.92], arm: [0.86, 1.0, 0.86], leg: [0.94, 1.02, 0.94], lean: 0.38 },
@@ -66,9 +66,9 @@ export class Horde {
       const c = new THREE.Color(1, 1, 1);
       for (let i = 0; i < CAP; i++) im.setColorAt(i, c);
       scene.add(im);
-      // Důležité: raycast cachuje boundingSphere při prvním použití. Kdyby vznikla
-      // s nulovými maticemi (po clear/spawn), nikdy by nezaseto nic. Statická
-      // konzervativní koule přes celou mapu to řeší (per-instance testy běží dál).
+      // Important: raycast caches the boundingSphere on first use. If it were created
+      // with zero matrices (after clear/spawn), it would never hit anything. A static
+      // conservative sphere over the whole map solves it (per-instance tests still run).
       im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), 170);
       this.meshes[key] = im;
     }
@@ -84,7 +84,7 @@ export class Horde {
     this._zero = new THREE.Matrix4().makeScale(0, 0, 0);
     this._alive = 0;
     this._growlGate = 0;
-    // Reuse pole a prostorová mřížka pro separaci davu – bez alokací každý frame.
+    // Reused arrays and a spatial grid for crowd separation – no allocations per frame.
     this._list = [];
     this._grid = new Map();
     this._cells = [];
@@ -117,7 +117,7 @@ export class Horde {
     const t = ZTYPES[type];
     const idx = this.free.pop();
     const skin = pick(t.skin);
-    // Řezník má pevné, výrazně krvavé zbarvení, běžní zombíci náhodné.
+    // The butcher has a fixed, strongly bloody tint; regular zombies are random.
     const boss = type === 'boss';
     const cols = boss ? {
       head: new THREE.Color('#9a8b74'),
@@ -194,8 +194,8 @@ export class Horde {
       if (z) list.push(z);
     }
 
-    // Prostorová mřížka živých zombíků (mrtvoly se separace neúčastní).
-    // Buňky se recyklují, takže frame nealokuje nová pole.
+    // Spatial grid of living zombies (corpses do not take part in separation).
+    // Cells are recycled, so a frame allocates no new arrays.
     const cells = this._grid;
     const pool = this._cells;
     const CELL = this._SEP_CELL;
@@ -214,7 +214,7 @@ export class Horde {
       arr.push(z);
     }
 
-    // ---- logika ----
+    // ---- logic ----
     for (const z of list) {
       const dx = P.x - z.pos.x, dz = P.z - z.pos.z;
       const dist = Math.hypot(dx, dz) || 0.0001;
@@ -244,7 +244,7 @@ export class Horde {
         }
         const spd = z.speed * (z.staggerT > 0 ? 0.3 : 1);
 
-        // separace od ostatních – jen z okolních buněk mřížky
+        // separation from others – only from neighboring grid cells
         let sx = 0, sz = 0;
         const gx = (z.pos.x / CELL + 64) | 0;
         const gz = (z.pos.z / CELL + 64) | 0;
@@ -280,7 +280,7 @@ export class Horde {
           z.pos.x -= (dx / dist) * (0.95 - dist);
           z.pos.z -= (dz / dist) * (0.95 - dist);
         }
-        // detekce uvíznutí -> oblouk kolem překážky
+        // stuck detection -> an arc around the obstacle
         z.stuckT += dt;
         if (z.stuckT > 0.8) {
           const moved = Math.hypot(z.pos.x - z.lastX, z.pos.z - z.lastZ);
@@ -321,7 +321,7 @@ export class Horde {
 
       if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 6);
 
-      // vrkání
+      // growl
       z.growlT -= dt;
       if (z.growlT <= 0) {
         z.growlT = rand(4, 11);
@@ -333,7 +333,7 @@ export class Horde {
       }
     }
 
-    // ---- zápis matic a barev ----
+    // ---- writing matrices and colors ----
     let colorDirty = false;
     for (const z of list) {
       const s = z.scale;
@@ -341,7 +341,7 @@ export class Horde {
       let yOff = 0, lean = 0, roll = 0;
 
       if (z.state === 'rise') {
-        // Vykopávání z hlíny: tělo se zvedá a napřimuje, mírně se kýve.
+        // Digging out of the dirt: the body rises and straightens, swaying slightly.
         const up = easeOutCubic(z.t);
         yOff = -1.9 * (1 - up);
         lean = 0.45 * (1 - up);
@@ -356,25 +356,25 @@ export class Horde {
         roll = Math.sin(z.phase * 0.5 + z.armOff) * 0.055;
         if (z.state === 'attack') {
           if (z.windup > 0.15) {
-            // Náběh: zaklonit a nahodit ruce (telegraf pro hráče).
+            // Wind-up: lean back and raise the arms (a telegraph for the player).
             const pr = clamp((WINDUP - z.windup) / (WINDUP - 0.15), 0, 1);
             lean = prof.lean - 0.34 * pr;
           } else {
-            // Výpad: tělo se ohne dopředu.
+            // Strike: the body bends forward.
             const pr = clamp(1 - Math.max(z.windup, 0) / 0.15, 0, 1);
             lean = prof.lean + 0.6 * pr;
           }
         } else if (z.followT > 0) {
           lean = prof.lean + 0.45 * (z.followT / FOLLOW);
         }
-        // Zásah: cuknutí vzad a chvilkové zachvění.
+        // Hit: a jerk backward and a brief shudder.
         if (z.staggerT > 0) {
           lean -= z.staggerT * 1.1;
           roll += Math.sin(nowReal * 42 + z.armOff) * z.staggerT * 0.55;
         }
       }
 
-      // Hlava sleduje hráče – jen v rozumném rozsahu, aby to nebylo Uncanny.
+      // The head tracks the player – only within a sane range so it is not uncanny.
       let headYaw = 0, headPitch = 0;
       if (z.state === 'chase' || z.state === 'attack') {
         let rel = Math.atan2(z.dx, z.dz) - z.yaw;
@@ -425,17 +425,17 @@ export class Horde {
       if (colorDirty) this.meshes[key].instanceColor.needsUpdate = true;
     }
 
-    // uvolnění pohřbených mrtvol
+    // release buried corpses
     for (const z of list) {
       if (z.state === 'dead' && z.sinkY < -2.3) this._freeSlot(z.idx);
     }
   }
 
-  // Část těla: pozice středu (lx,ly,lz) se otáčí kolem kloubu (pivotX,pivotY) o rotX.
-  // Volitelně rotY (hlava), jiná rotZ a neuniformní měřítko pro siluetu typu.
+  // Body part: the center position (lx,ly,lz) rotates around the joint (pivotX,pivotY) by rotX.
+  // Optionally rotY (head), a different rotZ and non-uniform scale for the type's silhouette.
   _writePart(z, key, lx, ly, lz, rotX, rotZ, pivotX = 0, pivotY = 0, rotY = 0, sx = 1, sy = 1, sz = 1) {
-    // Lokální matice se skládá přímo (T * Ry * Rx * Rz * S) – bez Object3D,
-    // quaternionu a updateMatrix, tedy bez zbytečné trigonometrie navíc.
+    // The local matrix is composed directly (T * Ry * Rx * Rz * S) – without Object3D,
+    // quaternion and updateMatrix, i.e. without extra needless trigonometry.
     const ox = lx - pivotX, oy = ly - pivotY, oz = lz;
     const cx = Math.cos(rotX), snx = Math.sin(rotX);
     const cy = Math.cos(rotY), sny = Math.sin(rotY);
