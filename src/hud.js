@@ -4,6 +4,7 @@
 // elements; they live in a fixed pool, so no new DOM nodes are created at runtime.
 import * as THREE from 'three';
 import { getDiff } from './difficulty.js';
+import { platform } from './platform.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -73,10 +74,10 @@ export class Hud {
     const reduceMotion = window.matchMedia
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.settings = {
-      sens: parseFloat(localStorage.getItem('mm_sens') || '1'),
+      sens: parseFloat(platform.getItem('mm_sens') || '1'),
       // With no saved choice, respect the system's motion preference.
-      shake: parseFloat(localStorage.getItem('mm_shake') || (reduceMotion ? '0' : '0.8')),
-      vol: parseFloat(localStorage.getItem('mm_vol') || '0.8'),
+      shake: parseFloat(platform.getItem('mm_shake') || (reduceMotion ? '0' : '0.8')),
+      vol: parseFloat(platform.getItem('mm_vol') || '0.8'),
     };
     this.el.setSens.value = String(Math.round(this.settings.sens * 100));
     this.el.setShake.value = String(Math.round(this.settings.shake * 100));
@@ -103,7 +104,7 @@ export class Hud {
     for (const card of this.el.mapCards) {
       card.addEventListener('click', () => this.setMap(card.dataset.map, true));
     }
-    const savedMap = localStorage.getItem('mm_map');
+    const savedMap = platform.getItem('mm_map');
     if (savedMap) this.setMap(savedMap);
 
     // Difficulty: the same principle; the choice applies to the next run.
@@ -112,7 +113,7 @@ export class Hud {
     for (const card of this.el.diffCards) {
       card.addEventListener('click', () => this.setDiff(card.dataset.diff, true));
     }
-    this.setDiff(localStorage.getItem('mm_diff') || 'normal');
+    this.setDiff(platform.getItem('mm_diff') || 'normal');
 
     $('btnStart').addEventListener('click', () => this.onStart && this.onStart());
     $('btnResume').addEventListener('click', () => this.onResume && this.onResume());
@@ -124,9 +125,9 @@ export class Hud {
       this.settings.sens = this.el.setSens.value / 100;
       this.settings.shake = this.el.setShake.value / 100;
       this.settings.vol = this.el.setVol.value / 100;
-      localStorage.setItem('mm_sens', String(this.settings.sens));
-      localStorage.setItem('mm_shake', String(this.settings.shake));
-      localStorage.setItem('mm_vol', String(this.settings.vol));
+      platform.setItem('mm_sens', String(this.settings.sens));
+      platform.setItem('mm_shake', String(this.settings.shake));
+      platform.setItem('mm_vol', String(this.settings.vol));
       if (this.onSettings) this.onSettings(this.settings);
     };
     for (const id of ['setSens', 'setShake', 'setVol']) $(id).addEventListener('input', save);
@@ -165,7 +166,7 @@ export class Hud {
       c.setAttribute('aria-checked', on ? 'true' : 'false');
     }
     if (this.el.diffHint) this.el.diffHint.textContent = d.desc;
-    try { localStorage.setItem('mm_diff', d.id); } catch (err) { /* private mode */ }
+    try { platform.setItem('mm_diff', d.id); } catch (err) { /* private mode */ }
     // The record is kept separately for each difficulty.
     this._best = this._loadBest();
     this._renderBest(false);
@@ -183,9 +184,26 @@ export class Hud {
       c.classList.toggle('on', on);
       c.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    try { localStorage.setItem('mm_map', id); } catch (err) { /* private mode */ }
+    try { platform.setItem('mm_map', id); } catch (err) { /* private mode */ }
     if (notify && this.onMapChange) this.onMapChange(id);
     return true;
+  }
+
+  // Disables the game-over buttons while a midgame ad is requested/playing.
+  setEndBusy(busy) {
+    const restart = $('btnRestart');
+    const menu = $('btnMenu');
+    if (!restart) return;
+    if (busy) {
+      if (!this._restartLabel) this._restartLabel = restart.textContent;
+      restart.textContent = 'LOADING…';
+      restart.disabled = true;
+      if (menu) menu.disabled = true;
+    } else {
+      restart.textContent = this._restartLabel || 'PLAY AGAIN';
+      restart.disabled = false;
+      if (menu) menu.disabled = false;
+    }
   }
 
   showGameOver(stats) {
@@ -199,7 +217,7 @@ export class Hud {
     const better = stats.waves > b.waves || (stats.waves === b.waves && stats.kills > b.kills);
     if (better) {
       this._best = { waves: stats.waves, kills: stats.kills };
-      try { localStorage.setItem('mm_best_' + this.diffId, JSON.stringify(this._best)); } catch (err) { /* private mode */ }
+      try { platform.setItem('mm_best_' + this.diffId, JSON.stringify(this._best)); } catch (err) { /* private mode */ }
     }
     this._renderBest(better);
     this.el.gameover.classList.remove('hidden');
@@ -208,9 +226,9 @@ export class Hud {
   // ---------- personal best ----------
   _loadBest() {
     try {
-      let raw = localStorage.getItem('mm_best_' + this.diffId);
+      let raw = platform.getItem('mm_best_' + this.diffId);
       // migrate an older difficulty-less record into normal
-      if (!raw && this.diffId === 'normal') raw = localStorage.getItem('mm_best');
+      if (!raw && this.diffId === 'normal') raw = platform.getItem('mm_best');
       if (!raw) return { waves: 0, kills: 0 };
       const v = JSON.parse(raw);
       return { waves: Number(v.waves) || 0, kills: Number(v.kills) || 0 };

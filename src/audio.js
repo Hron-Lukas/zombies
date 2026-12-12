@@ -15,9 +15,21 @@ export class AudioSys {
     this.droneBus = null;
     this.volume = 0.8;
     this.muted = false;
+    this.externalMuted = false; // CrazyGames muteAudio setting
+    this.adMuted = false;       // muted while a video ad is playing
     this._threat = -1;
     this._boss = false;
     this._ambientBase = 0.8;
+
+    // iOS suspends the context when the app is backgrounded or interrupted by a
+    // call. A visibility listener is not enough; resume on a real touch/click.
+    const resume = () => {
+      if (!this.ctx || this.ctx.state !== 'suspended') return;
+      const p = this.ctx.resume();
+      if (p && p.catch) p.catch(() => {});
+    };
+    document.addEventListener('touchend', resume, { passive: true });
+    document.addEventListener('click', resume);
   }
 
   // Must be called only after a user gesture (click on Start).
@@ -33,7 +45,7 @@ export class AudioSys {
     comp.release.value = 0.25;
     comp.connect(this.ctx.destination);
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.master.gain.value = this._isMuted() ? 0 : this.volume;
     this.master.connect(comp);
 
     // ---- buses ----
@@ -90,14 +102,31 @@ export class AudioSys {
     return buf;
   }
 
+  _isMuted() {
+    return this.muted || this.externalMuted || this.adMuted;
+  }
+  _applyGain() {
+    if (!this.master) return;
+    this.master.gain.value = this._isMuted() ? 0 : this.volume;
+  }
   setVolume(v) {
     this.volume = v;
-    if (this.master && !this.muted) this.master.gain.value = v;
+    this._applyGain();
   }
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
-    return this.muted;
+    this._applyGain();
+    return this._isMuted();
+  }
+  // Platform mute (CrazyGames settings.muteAudio) wins over the in-game toggle.
+  setExternalMute(on) {
+    this.externalMuted = !!on;
+    this._applyGain();
+  }
+  // Video ads have their own audio; silence the game only while one plays.
+  setAdMute(on) {
+    this.adMuted = !!on;
+    this._applyGain();
   }
 
   // Temporary ducking of ambient and music (boss roar, wave, death); SFX stays clear.

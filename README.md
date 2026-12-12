@@ -42,12 +42,13 @@ npm run serve
 | Esc | Pause and settings |
 
 On desktop, the cursor locks when you start. Esc pauses the game and unlocks it.
-On **mobile and tablet**, when the viewport is narrow or a touch pointer is detected,
-touch controls turn on automatically: a joystick in the bottom-left for movement,
-dragging on the screen to aim, and action buttons on the right for shooting, aiming,
-jumping, reloading, throwing grenades, toggling the flashlight, and switching weapons.
-The browser will try to enter fullscreen and lock orientation to landscape after you
-start (if the device supports it).
+On **mobile and tablet**, touch controls turn on automatically: a joystick in the
+bottom-left for movement, dragging on the screen to aim, and action buttons on the
+right for shooting, aiming, jumping, reloading, throwing grenades, toggling the
+flashlight, and switching weapons. The device type comes from the CrazyGames SDK
+when it is available (a touchscreen laptop stays on mouse and keyboard), with a
+coarse-pointer check as the fallback. Outside the CrazyGames portal the browser also
+tries to enter fullscreen and lock orientation to landscape after you start.
 
 ## Gameplay
 
@@ -64,7 +65,8 @@ start (if the device supports it).
 - **Drones (hard only)** — a drone spawns after some waves: warning flash, then a
   suicide dive you can shoot down. On hard, drones can appear starting from wave 1.
 - **Score and best** — kills, headshots, and accuracy are tracked; personal best is
-  saved in `localStorage` per difficulty (separately for Easy/Normal/Hard).
+  saved per difficulty (separately for Easy/Normal/Hard). On CrazyGames it uses the
+  SDK Data module, so logged-in players keep their records across devices.
 
 ## Difficulties
 
@@ -76,8 +78,8 @@ start (if the device supports it).
 | Healing from drops | +30% | Normal | −20% |
 | Drones | None | None | Yes (from wave 1) |
 
-Selection is in the main menu and saved to `localStorage` (`mm_diff`), with separate
-best scores (`mm_best_easy`, `mm_best_normal`, `mm_best_hard`).
+Selection is in the main menu and saved through the platform storage (`mm_diff`), with
+separate best scores (`mm_best_easy`, `mm_best_normal`, `mm_best_hard`).
 
 ## Maps
 
@@ -125,7 +127,8 @@ fire rate, reload speed, accuracy, max health, movement, etc.
 | Path | Description |
 |---|---|
 | `index.html` | Page, HUD/menu layout, styles |
-| `src/main.js` | Boot, game loop, waves/state |
+| `src/main.js` | Entry point: initializes the platform, then loads the game |
+| `src/game.js` | Game loop, waves, input, pointer lock, game state |
 | `src/player.js` | Movement, look, health |
 | `src/weapons.js` | Weapons, shooting, flashlight |
 | `src/zombies.js` | Zombie AI and waves |
@@ -139,13 +142,54 @@ fire rate, reload speed, accuracy, max health, movement, etc.
 | `src/post.js` | Post-processing (ACES, grading, vignette, grain) |
 | `src/radar.js` | Minimap |
 | `src/touch.js` | Touch controls (mobile/tablet) |
+| `src/platform.js` | CrazyGames SDK bridge (events, ads, saves, mute) |
 | `src/weather.js` | Weather/atmosphere effects |
 | `src/pickups.js` | Drops |
 | `src/barrels.js` | Explosive barrels |
 | `src/perks.js` | Perk definitions |
 | `src/utils.js` | Helpers |
 
+## CrazyGames integration
+
+The game is a full CrazyGames SDK v3 integration and still works everywhere else
+(file://, own hosting) without the portal:
+
+- `index.html` loads `https://sdk.crazygames.com/crazygames-sdk-v3.js`. The SDK is
+  initialized only on `crazygames.com` domains, `localhost`/`127.0.0.1` (local demo
+  mode) or when the URL has `?useLocalSdk=true` for LAN testing. Anywhere else the
+  game ignores the SDK and runs standalone.
+- **Loading events** — `loadingStart` right after initialization, `loadingStop` when
+  the main menu is interactive.
+- **Gameplay events** — `gameplayStart` on start/resume/perk choice,
+  `gameplayStop` on pause, death, perk screen, menu and when the tab is hidden.
+- **Saves** — the SDK Data module is used for all `mm_*` keys when available, with
+  a localStorage fallback and a one-time migration of existing local records.
+- **Mute** — `game.settings.muteAudio` is applied on load and updated live through
+  the settings listener; it wins over the in-game M key.
+- **Ads** — a single midgame ad may play on **PLAY AGAIN** after a game over.
+  Buttons are blocked while the ad is requested/playing, audio is muted only while
+  the ad actually plays, and `adError`/adblock/timeout fall back to an immediate
+  restart. No ads interrupt gameplay, no banners, no rewarded ads.
+- **Mobile** — device type comes from `user.systemInfo.device.type`; on the portal the
+  game does not request fullscreen or lock orientation (CrazyGames handles both).
+
+### Build a submission zip
+
+```bash
+npm run package
+# release/dead-city-crazygames.zip  (index.html + dist/bundle.js at the archive root)
+```
+
+The archive is self-contained and uses only relative paths. Total size is well under
+1 MB, far below the 50 MB initial-download and 250 MB total limits.
+
+For the submission form, enable **Progress Save** (the Data module probe falls back
+to localStorage when it is off, but the cloud save only works when enabled) and
+choose **landscape** as the supported orientation. Covers (1920×1080, 800×1200,
+800×800) and preview videos are uploaded separately in the portal.
+
 ## Notes
 
-- Tested in modern Chromium/Firefox with WebGL2.
+- Tested in modern Chromium/Firefox with WebGL2, plus the CrazyGames SDK in local
+  demo mode (desktop and emulated mobile).
 - On low-end devices, touch mode reduces quality (lower pixel ratio, fewer shadows/samples) for better performance.

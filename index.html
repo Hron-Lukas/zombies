@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#05070a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0d13'/%3E%3Ccircle cx='8' cy='7' r='4.4' fill='%23c22b2b'/%3E%3Ccircle cx='6.4' cy='6.4' r='1.1' fill='%230a0d13'/%3E%3Ccircle cx='9.6' cy='6.4' r='1.1' fill='%230a0d13'/%3E%3Crect x='7.2' y='10.6' width='1.6' height='2.6' fill='%23c22b2b'/%3E%3C/svg%3E">
 <title>Dead City — zombie FPS</title>
+<!-- CrazyGames SDK v3. On other hosts the game ignores it and runs standalone. -->
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <style>
   :root {
     --blood: #c22b2b;
@@ -16,7 +18,12 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #05070a; }
-  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--bone); }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--bone);
+    /* CrazyGames requirement: no text selection / long-press menus on tablets. */
+    -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+  }
   #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 
   .hidden { display: none !important; }
@@ -215,6 +222,8 @@
     padding: 14px 46px; border-radius: 3px; cursor: pointer; transition: background 0.15s, border-color 0.15s;
   }
   button:hover { background: rgba(194, 43, 43, 0.55); border-color: var(--blood); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button:disabled:hover { background: rgba(194, 43, 43, 0.16); border-color: var(--blood-dim); }
   button:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }
   input[type="range"]:focus-visible { outline: 2px solid var(--bone); outline-offset: 4px; }
   @media (max-width: 560px) {
@@ -369,6 +378,31 @@
     .controls { margin-bottom: 10px; font-size: 12px; gap: 5px 12px; }
     .menuCard button { padding: 11px 40px; }
     .menuCard .hint { margin-top: 8px; }
+  }
+  /* Very short embeds: CrazyGames desktop 907x510 and mobile 800x450 must
+     show the whole menu including START GAME without scrolling. */
+  @media (max-height: 620px) {
+    .overlay { padding: 6px 12px; }
+    .menuCard { padding: 10px clamp(16px, 4vw, 30px); }
+    .menuCard h1 { font-size: clamp(24px, 4.4vw, 32px); letter-spacing: 4px; margin: 0; }
+    .menuCard h2 { margin-bottom: 8px; }
+    .mapLabel { margin-bottom: 3px; font-size: 9px; letter-spacing: 2px; }
+    .mapSelect { margin-bottom: 7px; gap: 5px; }
+    .mapCard { padding: 5px 7px 6px; gap: 1px; }
+    .mapName { font-size: 12px; letter-spacing: 0.6px; }
+    .mapDesc, .diffHint { display: none; }
+    .mapMeta { font-size: 9px; letter-spacing: 1.2px; }
+    .controls { gap: 3px 8px; font-size: 11px; margin-bottom: 7px; }
+    .controls kbd { font-size: 10px; padding: 1px 5px; }
+    .touchLegend { gap: 2px 10px; font-size: 11px; margin-bottom: 7px; }
+    .touchLegend b { font-size: 10px; }
+    .menuCard button { padding: 8px 34px; }
+    .menuCard .hint { display: none; }
+    #bestLine { display: block; margin: 5px 0 0; font-size: 10px; }
+  }
+  /* Short landscape phones: keep the three map/difficulty cards side by side. */
+  @media (max-height: 620px) and (max-width: 700px) {
+    .mapSelect { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   /* ---------- touch controls (phones and tablets) ---------- */
   body.touch {

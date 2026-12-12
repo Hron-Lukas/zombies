@@ -3,8 +3,10 @@
 // The bottom left of the screen is a joystick; anywhere on the canvas you can
 // aim by dragging, and the action buttons are at the bottom right. The module only collects input; movement,
 // shooting and aiming are applied by the main loop, so the mouse and keyboard stay
-// unchanged. Activation: primarily a touch pointer (pointer: coarse),
-// for testing it can be forced with ?touch=1 or disabled with ?touch=0.
+// unchanged. Activation: the CrazyGames device type when the SDK is available
+// (a touchscreen laptop must stay on mouse/keyboard), otherwise a coarse pointer.
+// For testing it can be forced with ?touch=1 or disabled with ?touch=0.
+import { platform } from './platform.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,6 +15,7 @@ export function isTouchDevice() {
   const forced = q.get('touch');
   if (forced === '1') return true;
   if (forced === '0') return false;
+  if (platform.deviceType) return platform.deviceType !== 'desktop';
   return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 
@@ -283,8 +286,9 @@ export class TouchControls {
 
   // On a real touch device tries fullscreen and landscape.
   // Must be called synchronously from a user gesture (click on START).
+  // On CrazyGames the portal owns fullscreen and orientation.
   enterFullscreen() {
-    if (!this.enabled || !this.nativeTouch) return;
+    if (!this.enabled || !this.nativeTouch || platform.portal) return;
     const el = document.documentElement;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (!req) return;

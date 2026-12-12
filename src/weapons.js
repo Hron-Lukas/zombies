@@ -3,6 +3,7 @@
 // ADS with sensitivity scaling, reloading, weapon switching, viewmodels from boxes.
 import * as THREE from 'three';
 import { clamp, damp, lerp, rand, sampleDisc } from './utils.js';
+import { platform } from './platform.js';
 
 export const DEFS = [
   {
@@ -155,7 +156,7 @@ export class Weapons {
     // extra shadow map would cost more than the whole beam and the city is open.
     this.flashlightOn = true;
     try {
-      const saved = localStorage.getItem('mm_flash');
+      const saved = platform.getItem('mm_flash');
       if (saved !== null) this.flashlightOn = saved !== '0';
     } catch (err) { /* private mode */ }
     this.flashlight = new THREE.SpotLight(0xfff1d2, 440, 48, 0.44, 0.6, 1.35);
@@ -211,7 +212,7 @@ export class Weapons {
       }
     }
     if (this.hud.setFlash) this.hud.setFlash(this.flashlightOn);
-    try { localStorage.setItem('mm_flash', this.flashlightOn ? '1' : '0'); } catch (err) { /* private mode */ }
+    try { platform.setItem('mm_flash', this.flashlightOn ? '1' : '0'); } catch (err) { /* private mode */ }
   }
 
   reset() {
