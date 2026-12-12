@@ -1,8 +1,7 @@
 // Post-processing: a cinematic transfer of the scene to the canvas.
-// The scene is first rendered into an HDR render target (half-float, 4x MSAA), then
-// one full-screen quad applies ACES tonemapping, subtle color grading
-// (cool shadows / warm highlights), vignette, film grain and a faint
-// chromatic aberration at the edges. One extra draw call, no dependency on
+// The scene is first rendered into a half-float HDR render target, then one
+// full-screen quad applies ACES tonemapping, subtle color grading (cool shadows /
+// warm highlights), vignette and film grain. One extra draw call, no dependency on
 // EffectComposer.
 import * as THREE from 'three';
 
@@ -49,12 +48,7 @@ void main() {
   vec2 uv = vUv;
   vec2 d = uv - 0.5;
 
-  // Very subtle chromatic blur – just so the image edge does not look "digital".
-  float ca = 0.0011 * dot(d, d);
-  vec3 col;
-  col.r = texture2D(tDiffuse, uv + d * ca).r;
-  col.g = texture2D(tDiffuse, uv).g;
-  col.b = texture2D(tDiffuse, uv - d * ca).b;
+  vec3 col = texture2D(tDiffuse, uv).rgb;
 
   col = acesFilmic(max(col, 0.0));
 
@@ -114,8 +108,8 @@ export class PostFX {
       format: THREE.RGBAFormat,
       depthBuffer: true,
       stencilBuffer: false,
-      // On touch 2× MSAA is enough; on desktop it stays 4×.
-      samples: opts.samples ?? 4,
+      // 2× MSAA by default; touch devices pass 0 to skip it.
+      samples: opts.samples ?? 2,
     });
     this.rt.texture.name = 'SceneHDR';
 
@@ -128,7 +122,7 @@ export class PostFX {
         // Exposure is taken from the renderer, so the setting stays in one place.
         uExposure: { value: renderer.toneMappingExposure },
         uVignette: { value: 0.3 },
-        uGrain: { value: reduced ? 0.01 : 0.03 },
+        uGrain: { value: opts.grain ?? (reduced ? 0.01 : 0.03) },
       },
       vertexShader: VERT,
       fragmentShader: FRAG,

@@ -42,7 +42,7 @@ try {
   fatalError('Your browser could not start WebGL. Try another browser or enable hardware acceleration.');
   throw err;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, touchDevice ? 1.25 : 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchDevice ? 1 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -117,7 +117,7 @@ scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xb8c8e8, 2.05);
 moon.position.set(18, 26, 12);
 moon.castShadow = true;
-moon.shadow.mapSize.set(touchDevice ? 1024 : 2048, touchDevice ? 1024 : 2048);
+moon.shadow.mapSize.set(touchDevice ? 512 : 2048, touchDevice ? 512 : 2048);
 moon.shadow.camera.near = 1;
 moon.shadow.camera.far = 95;
 moon.shadow.camera.left = -34;
@@ -155,7 +155,10 @@ function applyAtmosphere(def) {
 }
 
 // Cinematic post-processing (HDR scene -> ACES + grading + vignette + grain).
-const postfx = new PostFX(renderer, scene, camera, { samples: touchDevice ? 2 : 4 });
+const postfx = new PostFX(renderer, scene, camera, {
+  samples: touchDevice ? 0 : 2,
+  grain: touchDevice ? 0 : undefined,
+});
 
 // ---------- systems ----------
 const audio = new AudioSys();
@@ -167,7 +170,7 @@ platform.onMuteChange = (muted) => audio.setExternalMute(muted);
 const initialMap = getMap(platform.getItem('mm_map') || DEFAULT_MAP);
 const city = buildCity(scene, renderer, initialMap);
 const effects = new Effects(scene);
-const weather = new Weather(scene, audio);
+const weather = new Weather(scene, audio, touchDevice ? 700 : undefined);
 applyAtmosphere(initialMap);
 const hud = new Hud();
 const player = new Player(city, audio);
